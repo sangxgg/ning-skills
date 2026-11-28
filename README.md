@@ -1,6 +1,6 @@
 # Ning Skills
 
-一些我编写的 AI Agent 技能（适合codex、claudecode、Pi Agent、workbuddy、豆包工作等Agent使用）。
+Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy、豆包工作等使用。
 
 ## skill介绍
 
