@@ -10,17 +10,23 @@
 
 > 用法提示词示例：用 ning-polish 帮我润色这篇技术分享。读者是开发者，保留专业术语和我的表达习惯，重点去掉翻译腔。
 
+[查看使用说明](./ning-polish/README.md)
+
 ### [ning-style-write：参考范文写新稿](./ning-style-write/SKILL.md)
 
 有喜欢的范文，也有另行准备的新素材，希望参考范文的写法撰写新文章或系列教程时使用。范文提供风格参考，事实和观点以新素材为依据。
 
 > 用法提示词示例：用 ning-style-write 参考这篇文章的写法，根据我提供的新素材写一篇订阅号文章。
 
+[查看使用说明](./ning-style-write/README.md)
+
 ### [ning-skill-review：审查和改进 skill](./ning-skill-review/SKILL.md)
 
 想检查一个 skill 的触发条件、流程、规则、中文表达或执行效果时使用。可以先做快速巡检，也可以要求深查；需要直接修改时，在任务中说明。
 
 > 用法提示词示例：用 ning-skill-review 深查这个 skill，指出具体问题并给出改法。
+
+[查看使用说明](./ning-skill-review/README.md)
 
 简单区分：**润色现有稿件**用 `ning-polish`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`。
 

@@ -2,7 +2,8 @@
 name: ning-skill-review
 description: 审查 Agent skill 的触发条件、结构、表达和执行效果。用户要求检查、评估或改进现有 skill 时使用。
 metadata:
-  version: 2.5.0
+  version: "2.5.0"
+  homepage: https://github.com/sangxgg/ning-skills/tree/main/ning-skill-review
 ---
 
 # Skill 审查

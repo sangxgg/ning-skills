@@ -1,6 +1,9 @@
 ---
 name: ning-polish
 description: 润色中文稿件，包括订阅号文章、技术科普、技术分享、内容分享和课程稿；改善表达，默认保留原意与作者风格。可按要求审校错别字、标点或对照英文原文；缩写、翻译和创作新稿按用户明确要求处理。
+metadata:
+  version: "2.5.0"
+  homepage: https://github.com/sangxgg/ning-skills/tree/main/ning-polish
 ---
 
 # 中文稿件润色

@@ -1,6 +1,9 @@
 ---
 name: ning-style-write
 description: 根据用户提供的范文提取写法，用另行提供的素材撰写新的中文文章或系列教程。适用于「按这篇的风格写新内容」「参考范文写一章」；普通润色、改写原稿或续写不使用此流程。
+metadata:
+  version: "2.5.0"
+  homepage: https://github.com/sangxgg/ning-skills/tree/main/ning-style-write
 ---
 
 # 范文仿写
