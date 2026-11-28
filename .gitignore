@@ -1,0 +1,15 @@
+# 默认忽略根目录的全部内容，只管理明确列出的项目。
+/*
+!/.gitignore
+!/README.md
+!/ning-polish/
+!/ning-style-write/
+!/ning-skill-review/
+
+# 不共享个人日志、系统文件和运行缓存。
+/ning-polish/references/cases.md
+/ning-style-write/references/cases.md
+/ning-skill-review/references/cases.md
+**/.DS_Store
+**/__pycache__/
+**/*.py[cod]
