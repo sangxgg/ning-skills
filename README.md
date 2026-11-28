@@ -1,21 +1,42 @@
 # Ning Skills
 
-三个面向中文写作和 skill 维护的工具：
+分享一些我编写和使用的 AI Agent 技能：三个面向中文写作和 skill 维护的工具，帮助你润色已有稿件、参考范文写新内容，以及检查和改进现有 skill。
 
-- **ning-polish**：润色中文文章和课程稿，默认保留原意、作者语气和专业准确性；也可按要求审校。
-- **ning-style-write**：参考范文的写法，依据新素材撰写文章或系列教程。
-- **ning-skill-review**：检查现有 skill 的触发、结构、中文表达及执行效果，并按要求提出建议或修改。
+## 选择合适的 skill
+
+### [ning-polish：润色和审校中文稿件](./ning-polish/SKILL.md)
+
+文章有翻译腔、表达生硬，想写得更自然，又希望保留原意和作者语气时使用。适合订阅号文章、技术科普、技术分享、内容分享和课程稿；也可以按要求检查错别字、标点或对照英文原文。
+
+> 用 ning-polish 帮我润色这篇技术分享。读者是开发者，保留专业术语和我的表达习惯，重点去掉翻译腔。
+
+### [ning-style-write：参考范文写新稿](./ning-style-write/SKILL.md)
+
+有喜欢的范文，也有另行准备的新素材，希望参考范文的写法撰写新文章或系列教程时使用。范文提供风格参考，事实和观点以新素材为依据。
+
+> 用 ning-style-write 参考这篇文章的写法，根据我提供的新素材写一篇订阅号文章。
+
+### [ning-skill-review：审查和改进 skill](./ning-skill-review/SKILL.md)
+
+想检查一个 skill 的触发条件、流程、规则、中文表达或执行效果时使用。可以先做快速巡检，也可以要求深查；需要直接修改时，在任务中说明。
+
+> 用 ning-skill-review 深查这个 skill，指出具体问题并给出改法。
+
+简单区分：**润色现有稿件**用 `ning-polish`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`。
 
 ## 在 Codex 中使用
 
-将需要的 skill **整个目录**复制到目标项目的 `.agents/skills/`，或复制到用户级的 `~/.agents/skills/`。例如在项目根目录：
+1. 将需要的 skill **整个目录**复制到目标项目的 `.agents/skills/`，或复制到用户级的 `~/.agents/skills/`。
+2. 开始新会话，描述你要完成的任务；也可以直接指定 skill 名称。
+
+例如，在目标项目根目录中安装 `ning-polish`。请先确认目标位置没有同名目录，以免覆盖已有文件：
 
 ```bash
 mkdir -p .agents/skills
 cp -R /path/to/ning-skills/ning-polish .agents/skills/
 ```
 
-把 `/path/to/ning-skills` 换成仓库在自己电脑上的位置；另外两个 skill 也按需复制。开始新会话后，可以直接说出任务或指定 skill 名称。其他工具的安装目录和发现方式可能不同，请查看对应工具说明。
+把 `/path/to/ning-skills` 换成仓库在自己电脑上的位置；另外两个 skill 也可按需复制。其他工具的安装目录和发现方式可能不同，请查看对应工具说明。
 
 `ning-polish` 的可选检查脚本需要 Python 3；`ning-skill-review` 的自检脚本需要 Bash 和常见命令行工具。这些检查不能替代人工核对内容。
 
@@ -25,4 +46,4 @@ cp -R /path/to/ning-skills/ning-polish .agents/skills/
 
 ## 致谢与使用条款
 
-`ning-skill-review` 基于 Matt Pocock 的 [writing-for-agents](https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents) 整理和改写，原项目的 MIT 许可通知保存在 `ning-skill-review/UPSTREAM-LICENSE`。本仓库新增内容的许可尚未指定；如需对外发布和明确他人的使用权限，应先由维护者确定适用许可。
+`ning-skill-review` 基于 Matt Pocock 的 [writing-for-agents](https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents) 整理和改写，原项目的 MIT 许可通知保存在 [`ning-skill-review/UPSTREAM-LICENSE`](./ning-skill-review/UPSTREAM-LICENSE)。本仓库采用 [MIT 许可证](./LICENSE)。
