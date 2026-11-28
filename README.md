@@ -2,6 +2,7 @@
 
 Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy、豆包工作等使用。
 
+
 ## skill介绍
 
 ### [ning-polish：润色和审校中文稿件](./ning-polish/SKILL.md)
@@ -30,6 +31,8 @@ Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy�
 
 简单区分：**润色现有稿件**用 `ning-polish`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`。
 
+
+
 ## 在Agent中安装使用（codex为例）
 
 1. 将需要的 skill **整个目录**复制到目标项目的 `.agents/skills/`，或复制到用户级的 `~/.agents/skills/`。
@@ -46,9 +49,13 @@ cp -R /path/to/ning-skills/ning-polish .agents/skills/
 
 `ning-polish` 的可选检查脚本需要 Python 3；`ning-skill-review` 的自检脚本需要 Bash 和常见命令行工具。这些检查不能替代人工核对内容。
 
+
+
 ## 关于skills使用的日志
 
-每个 skill 的 `references/cases.example.md` 是空白记录模板。想在本地记录skill使用日常用于自己后续迭代时，可复制一份在同目录并命名为 `cases.md`。默认仓库会忽略各 skill 的 `cases.md`，默认不会分享个人历史；复制 skill 到别处或使用其他分享方式时，也应检查是否带上本地日志及其他不想分享的文件。日志不是执行 skill 的前提。
+每个 skill 的 `references/cases.example.md` 是空白记录模板。可用于在你的本地记录skill的使用日志。通过这些日志可以帮助你借助Agent工具改进skill。使用时，可复制一份在同目录并命名为 `cases.md`。默认仓库会忽略各 skill 的 `cases.md`，不会分享个人历史。
+
+
 
 ## 致谢与使用条款
 
