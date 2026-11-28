@@ -1,24 +1,24 @@
 # Ning Skills
 
-分享一些我编写和使用的 AI Agent 技能：三个面向中文写作和 skill 维护的工具，帮助你润色已有稿件、参考范文写新内容，以及检查和改进现有 skill。
+一些我编写的 AI Agent 技能（适合codex、claudecode、Pi Agent、workbuddy、豆包工作等Agent使用）。
 
-## 选择合适的 skill
+## skill介绍
 
 ### [ning-polish：润色和审校中文稿件](./ning-polish/SKILL.md)
 
-文章有翻译腔、表达生硬，想写得更自然，又希望保留原意和作者语气时使用。适合订阅号文章、技术科普、技术分享、内容分享和课程稿；也可以按要求检查错别字、标点或对照英文原文。
+文章有翻译腔、AI味、表达生硬，想写得更自然，又希望保留原意和作者语气时使用。适合订阅号文章、技术科普、技术分享、内容分享和课程稿；也可以按要求检查错别字、标点或对照英文原文。
 
 > 用法提示词示例：用 ning-polish 帮我润色这篇技术分享。读者是开发者，保留专业术语和我的表达习惯，重点去掉翻译腔。
 
-[查看使用说明](./ning-polish/README.md)
+[查看详细说明](./ning-polish/README.md)
 
 ### [ning-style-write：参考范文写新稿](./ning-style-write/SKILL.md)
 
-有喜欢的范文，也有另行准备的新素材，希望参考范文的写法撰写新文章或系列教程时使用。范文提供风格参考，事实和观点以新素材为依据。
+希望参考范文的写法撰写新文章时使用。范文提供风格参考，并以新素材为事实和观点依据。
 
 > 用法提示词示例：用 ning-style-write 参考这篇文章的写法，根据我提供的新素材写一篇订阅号文章。
 
-[查看使用说明](./ning-style-write/README.md)
+[查看详细说明](./ning-style-write/README.md)
 
 ### [ning-skill-review：审查和改进 skill](./ning-skill-review/SKILL.md)
 
@@ -26,11 +26,11 @@
 
 > 用法提示词示例：用 ning-skill-review 深查这个 skill，指出具体问题并给出改法。
 
-[查看使用说明](./ning-skill-review/README.md)
+[查看详细说明](./ning-skill-review/README.md)
 
 简单区分：**润色现有稿件**用 `ning-polish`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`。
 
-## 在 Codex 中使用
+## 在Agent中安装使用（codex为例）
 
 1. 将需要的 skill **整个目录**复制到目标项目的 `.agents/skills/`，或复制到用户级的 `~/.agents/skills/`。
 2. 开始新会话，描述你要完成的任务；也可以直接指定 skill 名称。
@@ -46,9 +46,9 @@ cp -R /path/to/ning-skills/ning-polish .agents/skills/
 
 `ning-polish` 的可选检查脚本需要 Python 3；`ning-skill-review` 的自检脚本需要 Bash 和常见命令行工具。这些检查不能替代人工核对内容。
 
-## 本地日志
+## 关于skills使用的日志
 
-每个 skill 的 `references/cases.example.md` 是空白记录模板。需要记录时，可复制为同目录的 `cases.md`。仓库忽略各 skill 的 `cases.md`，以免默认分享个人历史；复制 skill 到别处或使用其他分享方式时，也应检查是否带上本地日志及其他不想分享的文件。日志不是执行 skill 的前提。
+每个 skill 的 `references/cases.example.md` 是空白记录模板。想在本地记录skill使用日常用于自己后续迭代时，可复制一份在同目录并命名为 `cases.md`。默认仓库会忽略各 skill 的 `cases.md`，默认不会分享个人历史；复制 skill 到别处或使用其他分享方式时，也应检查是否带上本地日志及其他不想分享的文件。日志不是执行 skill 的前提。
 
 ## 致谢与使用条款
 
