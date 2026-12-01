@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ning Teach"
+  short_description: "设计中文互动课程，支持讲解、练习与应用"
+  default_prompt: "请先了解我的学习目标和基础，再帮我设计适合的互动课程。"
+policy:
+  allow_implicit_invocation: false

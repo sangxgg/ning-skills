@@ -29,7 +29,15 @@ Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy�
 
 [查看详细说明](./ning-skill-review/README.md)
 
-简单区分：**润色现有稿件**用 `ning-polish`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`。
+### [ning-teach：设计互动课程](./ning-teach/SKILL.md)
+
+想学习新知识或为其他学员制作课程时使用。根据学员基础和学习目标设计课程，结合讲解、练习、思考和实际行动。
+
+> 用法提示词示例：用 ning-teach 帮我设计一门 Agent Skill 入门课程，先了解我的学习目标，再规划大纲。
+
+[查看详细说明](./ning-teach/README.md)
+
+简单区分：**润色现有稿件**用 `ning-polish`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`；**设计互动课程**用 `ning-teach`。
 
 
 
@@ -45,7 +53,7 @@ mkdir -p .agents/skills
 cp -R /path/to/ning-skills/ning-polish .agents/skills/
 ```
 
-把 `/path/to/ning-skills` 换成仓库在自己电脑上的位置；另外两个 skill 也可按需复制。其他工具的安装目录和发现方式可能不同，请查看对应工具说明。
+把 `/path/to/ning-skills` 换成仓库在自己电脑上的位置；其他 skill 也可按需复制。其他工具的安装目录和发现方式可能不同，请查看对应工具说明。
 
 `ning-polish` 的可选检查脚本需要 Python 3；`ning-skill-review` 的自检脚本需要 Bash 和常见命令行工具。这些检查不能替代人工核对内容。
 
@@ -53,10 +61,10 @@ cp -R /path/to/ning-skills/ning-polish .agents/skills/
 
 ## 关于skills使用的日志
 
-每个 skill 的 `references/cases.example.md` 是空白记录模板。可用于在你的本地记录skill的使用日志。通过这些日志可以帮助你借助Agent工具改进skill。使用时，可复制一份在同目录并命名为 `cases.md`。默认仓库会忽略各 skill 的 `cases.md`，不会分享个人历史。
+提供 `references/cases.example.md` 的 skill 包含空白记录模板，可用于在本地记录使用情况并辅助改进。使用时可复制一份在同目录并命名为 `cases.md`；仓库会忽略这些本地记录。
 
 
 
 ## 致谢与使用条款
 
-`ning-skill-review` 基于 Matt Pocock 的 [writing-for-agents](https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents) 整理和改写，原项目的 MIT 许可通知保存在 [`ning-skill-review/UPSTREAM-LICENSE`](./ning-skill-review/UPSTREAM-LICENSE)。本仓库采用 [MIT 许可证](./LICENSE)。
+`ning-skill-review` 基于 Matt Pocock 的 [writing-for-agents](https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents) 整理和改写；`ning-teach` 基于其 [teach](https://github.com/mattpocock/skills/blob/main/skills/productivity/teach/SKILL.md) 改写。原项目的 MIT 许可通知分别保存在 [`ning-skill-review/UPSTREAM-LICENSE`](./ning-skill-review/UPSTREAM-LICENSE) 和 [`ning-teach/UPSTREAM-LICENSE`](./ning-teach/UPSTREAM-LICENSE)。本仓库采用 [MIT 许可证](./LICENSE)。
