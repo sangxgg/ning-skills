@@ -1,6 +1,9 @@
 ---
 name: ning-teach
 description: 围绕用户的学习目标设计中文互动课程，创建课程首页、分课 HTML、练习和学习记录；用于制定课程、分步讲解或继续已有学习计划。
+metadata:
+  version: "1.2.1"
+  homepage: https://github.com/sangxgg/ning-skills/tree/main/ning-teach
 disable-model-invocation: true
 argument-hint: "你想学习什么，或想为谁设计什么课程？"
 ---
