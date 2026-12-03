@@ -66,6 +66,8 @@ metadata:
 
 修改本 skill 自身时，另外运行本目录的 `bash scripts/check.sh`。它只检查本 skill 的部分内部结构，不能证明目标 skill 或实际行为正确。
 
+评估本 skill 自身的审查效果或比较修改前后版本时，按 `evals/README.md` 选择相关样本、记录结果和未验证事项；实际运行受限时不要把静态检查当作行为测试。
+
 需要记录时，使用本地 `references/cases.md`；首次可从 `references/cases.example.md` 创建。记录问题、改动和验证结果，便于迭代本 skill；本地日志缺失或目录不可写时，不阻碍任务交付。提炼可复用案例时遵守适用的项目约定和权限，记录验证范围，不默认保存用户稿件或敏感信息。交付时说明改了什么、验证结果和未验证事项。
 
 ## 参考资料
@@ -75,5 +77,6 @@ metadata:
 - `references/fixes.md`：需要设计具体改法时查阅。
 - `references/cases.example.md`：本地迭代日志模板；`references/cases.md` 为可选的本地记录。
 - `scripts/check.sh`：维护本 skill 时检查部分内部一致性。
+- `evals/README.md`：评估本 skill 的审查效果和比较版本时使用。
 
 本技能面向现有 skill 的审查与改进；从零创建 skill 或修改普通文章不是本流程的目标。
