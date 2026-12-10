@@ -41,4 +41,4 @@
 
 需要验证脚本时，可在 `ning-polish` 目录运行 `python3 -m unittest discover -s scripts -p 'test_*.py'`。
 
-安装方法见[仓库首页](../README.md#在-codex-中使用)。
+安装方法见[仓库首页](../README.md)。

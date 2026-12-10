@@ -13,6 +13,14 @@ Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy�
 
 [查看详细说明](./ning-polish/README.md)
 
+### [ning-write：根据素材撰写新稿](./ning-write/SKILL.md)
+
+希望把笔记、资料或要点整理成中文技术文章、知识分享或系列教程时使用。根据素材、读者和写作目的组织内容，保留事实依据和必要限制。
+
+> 用法提示词示例：用 ning-write 根据这些笔记写一篇面向初学者的技术文章，解释关键概念，保留素材中的限制。
+
+[查看详细说明](./ning-write/README.md)
+
 ### [ning-style-write：参考范文写新稿](./ning-style-write/SKILL.md)
 
 希望参考范文的写法撰写新文章时使用。范文提供风格参考，并以新素材为事实和观点依据。
@@ -37,7 +45,7 @@ Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy�
 
 [查看详细说明](./ning-teach/README.md)
 
-简单区分：**润色现有稿件**用 `ning-polish`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`；**设计互动课程**用 `ning-teach`。
+简单区分：**润色现有稿件**用 `ning-polish`；**根据素材写新稿**用 `ning-write`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`；**设计互动课程**用 `ning-teach`。
 
 
 
