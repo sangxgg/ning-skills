@@ -2,7 +2,7 @@
 name: ning-comic-cn
 description: 把英文漫画做成中文标注版：气泡内中文、旁白与画面文字标签、空白处的背景和人物注释；支持整期或指定页。
 metadata:
-  version: "1.3.1"
+  version: "1.4.0"
 disable-model-invocation: true
 argument-hint: "要处理哪本漫画、哪几期或哪几页？原始素材在哪个目录（或直接上传/给链接）。"
 ---
@@ -227,10 +227,38 @@ python3 scripts/make_page.py "<作品目录>/中间产物/configs/p<期号>_p<�
 
 **完成条件**：以上 9 条全部通过才交付。
 
-### 5. 交付
+### 5. 整本打包（做完整期或指定多页后）
+
+输出格式按**输入格式对应**，只用 `scripts/pack_book.py`（Python + Pillow，不装额外包）：
+
+| 原始素材 | 打包输出 | 产物位置（新结构 / 旧项目） |
+|---|---|---|
+| CBZ | **CBZ** | `输出物/成书/<期号名> - 中文标注版.cbz`（旧：`台词翻译/成书/`） |
+| CBR / ZIP / RAR / 7z / CB7 | **CBZ**（压缩包类统一 CBZ） | 同上 |
+| EPUB | **CBZ**（EPUB 解页后统一按 CBZ 出） | 同上 |
+| 图片文件夹 | **CBZ** | 同上 |
+| PDF | **PDF**（保持同格式） | `<期号名> - 中文标注版.pdf` |
+
+```bash
+# 按页序传入图片/目录；每页打包为 p001.jpg、p002.jpg…，JPG 原样无损；CBZ 内附 ComicInfo.xml
+python3 scripts/pack_book.py --out "<作品目录>/输出物/成书/<期号名> - 中文标注版.cbz" \
+  --title "<作品名> #<期号> 中文标注版" --series "<作品名>" --number <期号> \
+  <按页序的标注页.jpg ...>
+
+# PDF 输入则输出同名 .pdf（直接嵌入 JPG，不二次压缩）
+python3 scripts/pack_book.py --out "<作品目录>/输出物/成书/<期号名> - 中文标注版.pdf" --series "<作品名>" --number <期号> <按页序的图片...>
+```
+
+- 默认只打包**已标注的页**；要做“整期混合版”，按页序把标注页与原页一起传入（未做的页用原页补齐）。
+- 一期一个文件；需要多期合集时，把所有期按顺序传入再打一个 PDF/CBZ。
+- 打包后打开确认页序正确、页数等于预期；已有同名成品时不加 `--replace` 不会覆盖（避免误盖）。
+
+**完成条件**：成书文件页数正确、页序从第 1 页起连续；输出格式符合上表（压缩包/EPUB/文件夹→CBZ，PDF→PDF）。
+
+### 6. 交付
 
 - 单页样张：图片用 `<RichMediaCard>{"refs":["/绝对路径.jpg"]}</RichMediaCard>` 交付并说明本页加了什么；同一版本不重复交付。
-- 批量：成品图存 `输出物/标注页/`；用户要整本时再合并 PDF/EPUB。
+- 批量：成品图存 `输出物/标注页/`；整本成书用第 5 步 `pack_book.py` 打包（CBZ / PDF）。
 - 不覆盖用户原有 CBR/PDF/EPUB 和已确认的交付版；重做只覆盖自己上次生成的同一文件。
 - 收尾报告：做了哪些页、用了哪套 Python、装了/建了什么（在哪、多大）、是否保留 `.venv`。
 
@@ -252,6 +280,7 @@ python3 scripts/make_page.py "<作品目录>/中间产物/configs/p<期号>_p<�
 - `scripts/extract_pages.py`：把 CBR/CBZ/ZIP/RAR/7z/PDF/EPUB/图片文件夹解成 `p001.jpg…`。
 - `scripts/inspect_material.py`：素材准入检查（低清/跨页/空白/尺寸异常 + 可选联系表）。
 - `scripts/make_page.py`：配置驱动出图脚本（唯一必需 Pillow+中文字体）。
+- `scripts/pack_book.py`：整本打包（CBZ，含 ComicInfo.xml；或 PDF 无损嵌图）。
 - `scripts/shrink.py`：把原页缩到适合读图的尺寸（跨平台）。
 - `scripts/grid_crop.py`：裁区域 + 50px 网格量坐标。
 - `scripts/find_blank.py`：找纯白空白区。

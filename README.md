@@ -55,7 +55,7 @@ Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy�
 
 ### [ning-comic-cn：英文漫画做成中文标注版](./ning-comic-cn/SKILL.md)
 
-仅手动唤起（`disable-model-invocation: true`）。把英文漫画（CBR/CBZ 原画质）逐页转写翻译，中文直接排进气泡（英文被盖掉，原文另存台词 Markdown），旁白/画面文字加红框小标签，必要时在页面空白处补【背景】/【人物】注释。支持整期汉化、续做某几页、改译或重排。
+仅手动唤起（`disable-model-invocation: true`）。把英文漫画（CBR/CBZ 原画质）逐页转写翻译，中文直接排进气泡（英文被盖掉，原文另存台词 Markdown），旁白/画面文字加红框小标签，必要时在页面空白处补【背景】/【人物】注释。支持整期汉化、续做某几页、改译或重排；整期做完可打包成成书（压缩包类/EPUB/图片文件夹输入 → CBZ，PDF 输入 → PDF）。
 
 > 用法提示词示例：用 ning-comic-cn 继续做 Secret Wars 000 第 4 页的中文标注，沿用现有配置和样式。
 
