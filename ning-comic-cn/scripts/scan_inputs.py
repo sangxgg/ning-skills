@@ -5,9 +5,9 @@
     python3 scan_inputs.py <目录或文件> [--json]
 
 报告内容:
-  1) 目录里有哪些作品（多作品并存时逐个列出）
+  1) 传的是 <总目录>（下辖多本书文件夹）时，逐个书文件夹分别报告
   2) 每个素材：文件名、格式、大小、页数、页序首尾、疑似期号
-  3) 是否已有项目结构（新三区 / 旧结构 汉化工具+台词翻译），已有产物（台词 md / 标注页 / 配置 / 解页）
+  3) 是否已有书文件夹结构（一书一文件夹：标注页/成书/输入物/中间产物）或旧结构（汉化工具+台词翻译），已有产物（台词 md / 标注页 / 成书 / 配置 / 解页）
   4) 疑似问题和下一步建议
 
 只读操作，不改任何文件。
@@ -89,6 +89,32 @@ def probe_comic(path):
     return info
 
 
+def looks_like_book(d):
+    """这个子目录是不是一本书的文件夹（一书一文件夹）。"""
+    try:
+        subs = set(os.listdir(d))
+    except OSError:
+        return False
+    if subs & {'标注页', '成书', '输入物', '中间产物', '输出物', '汉化工具', '台词翻译'}:
+        return True
+    if any(x.endswith('中文对照台词.md') for x in subs):
+        return True
+    return os.path.basename(os.path.normpath(d)).endswith('中文标注版')
+
+
+def scan_root(base):
+    """<总目录>：每个书文件夹单独扫一份。"""
+    books = []
+    for name in sorted(os.listdir(base), key=natkey):
+        p = os.path.join(base, name)
+        if name.startswith('.') or name in ('输入物', '中间产物', '输出物', '汉化工具', '台词翻译',
+                                            '标注页', '成书', '页面', 'configs', '参考'):
+            continue
+        if os.path.isdir(p) and looks_like_book(p):
+            books.append(scan_dir(p))
+    return books
+
+
 def scan_dir(base):
     """返回这个目录的盘点结果。"""
     base = os.path.abspath(base)
@@ -96,8 +122,8 @@ def scan_dir(base):
 
     # 目录结构
     subs = set(os.listdir(base)) if os.path.isdir(base) else set()
-    if {'输入物', '中间产物', '输出物'} & subs:
-        out['structure'] = '新三区（输入物/中间产物/输出物）'
+    if subs & {'输入物', '中间产物', '标注页', '成书'} or any(x.endswith('中文对照台词.md') for x in subs):
+        out['structure'] = '书文件夹（一书一文件夹：标注页/成书/输入物/中间产物）'
     elif {'汉化工具', '台词翻译'} & subs:
         out['structure'] = '旧结构（汉化工具/台词翻译）'
     elif os.path.isdir(base):
@@ -105,7 +131,7 @@ def scan_dir(base):
 
     # 素材：扫描 base 及其下最多 2 层子目录（跳过项目内部目录）
     SKIP = {'输入物', '中间产物', '输出物', '汉化工具', '台词翻译', '.venv', '参考',
-            'configs', '标注页', '页面', '工作目录', '__pycache__', '.git'}
+            'configs', '标注页', '成书', '页面', '工作目录', '__pycache__', '.git'}
     seen = set()
     for root, dirs, files in os.walk(base):
         dirs[:] = sorted(d for d in dirs if d not in SKIP and not d.startswith('.'))
@@ -132,13 +158,17 @@ def scan_dir(base):
     prog = {}
     def listdir(p):
         return sorted(os.listdir(p)) if os.path.isdir(p) else []
-    for cand in ('输出物', '台词翻译'):
+    for cand in ('标注页', '输出物/标注页'):
         p = os.path.join(base, cand)
         if os.path.isdir(p):
-            prog['台词md'] = [x for x in listdir(p) if x.endswith('.md')]
-            bz = os.path.join(p, '标注页')
-            if os.path.isdir(bz):
-                prog['标注页'] = len(listdir(bz))
+            prog['标注页'] = len(listdir(p))
+    for cand in ('成书', '输出物/成书'):
+        p = os.path.join(base, cand)
+        if os.path.isdir(p):
+            prog['成书'] = listdir(p)
+    md = [x for x in listdir(base) if x.endswith('中文对照台词.md')]
+    if md:
+        prog['台词md'] = md
     for cand in ('中间产物/configs', '汉化工具/configs'):
         p = os.path.join(base, cand)
         if os.path.isdir(p):
@@ -148,13 +178,18 @@ def scan_dir(base):
         if os.path.isdir(p):
             prog['已解页目录'] = {d: len([x for x in listdir(os.path.join(p, d)) if x.lower().endswith(IMG_EXT)])
                                   for d in listdir(p) if os.path.isdir(os.path.join(p, d))}
+    if os.path.isdir(os.path.join(base, '输入物')):
+        prog['输入物'] = listdir(os.path.join(base, '输入物'))
     out['progress'] = prog
 
     # 建议
     if not out['comics'] and not out['image_dirs']:
-        out['suggestions'].append('目录里没发现可用的漫画素材（CBR/CBZ/ZIP/RAR/7z/PDF/EPUB 或图片文件夹），请让用户确认路径或提供文件。')
+        if out['structure'] == '书文件夹（一书一文件夹：标注页/成书/输入物/中间产物）':
+            out['suggestions'].append('书文件夹里没找到待处理的漫画素材：素材可能已清理，或尚未放入 输入物/；如要继续做请让用户提供原文件。')
+        else:
+            out['suggestions'].append('目录里没发现可用的漫画素材（CBR/CBZ/ZIP/RAR/7z/PDF/EPUB 或图片文件夹），请让用户确认路径或提供文件。')
     if out['structure'] == '未建结构（普通目录）':
-        out['suggestions'].append('还没建作品目录：确认作品名后新建 输入物/ 中间产物/ 输出物/，把素材放进 输入物/（或先问用户是否就在原目录建）。')
+        out['suggestions'].append('还没建书文件夹：确认期号名后，在 <总目录> 下新建 `<期号名> - 中文标注版/`（内含 标注页/、成书/、输入物/、中间产物/），把素材放进 输入物/。')
     # 同一期多版本 / 各格式的汇总建议（去重，避免逐个文件刷屏）
     by_issue = {}
     for c in out['comics']:
@@ -204,12 +239,38 @@ def print_report(rep):
             print(f"  - {s}")
 
 
+def print_book_report(rep):
+    """总目录模式：每本书文件夹单独一段。"""
+    print(f"\n【书文件夹】{rep['path']}  [{rep['structure']}]")
+    if rep['comics']:
+        print(f"  素材（{len(rep['comics'])} 个）:")
+        for c in rep['comics']:
+            pages = c['pages'] if c['pages'] is not None else '?'
+            extra = f"  首/尾: {c['first']} .. {c['last']}" if c.get('first') else ''
+            note = f"  [{c['note']}]" if c.get('note') else ''
+            print(f"  - {c['file']} | {c['format']} | {c['size_mb']}MB | {pages} 页 | 疑似期号 {c['issue_guess']}{extra}{note}")
+    else:
+        print('  素材: 未发现')
+    if rep['image_dirs']:
+        for d in rep['image_dirs']:
+            print(f"  - 图片文件夹 {d['dir']}/ | {d['pages']} 张 | 疑似期号 {d['issue_guess']}")
+    if rep['progress']:
+        print('  已有进度:')
+        for k, v in rep['progress'].items():
+            print(f"  - {k}: {v}")
+    if rep['suggestions']:
+        print('  提示/建议:')
+        for s in rep['suggestions']:
+            print(f"  - {s}")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     if not args:
         print(__doc__)
         sys.exit(1)
     target = os.path.abspath(args[0])
+    books = []
     if os.path.isfile(target):
         item = {'file': os.path.basename(target), 'size_mb': round(os.path.getsize(target) / 1048576, 1),
                 'issue_guess': guess_issue(target)}
@@ -217,8 +278,19 @@ def main():
         rep = {'path': os.path.dirname(target), 'comics': [item], 'image_dirs': [],
                'structure': None, 'progress': {}, 'suggestions': []}
     else:
-        rep = scan_dir(target)
-    if '--json' in sys.argv:
+        books = scan_root(target)
+        rep = None if books else scan_dir(target)
+    if books:
+        if '--json' in sys.argv:
+            print(json.dumps({'path': target, 'type': '总目录（一书一文件夹）', 'books': books},
+                             ensure_ascii=False, indent=2))
+        else:
+            print(f"扫描 <总目录>: {target}")
+            print(f"发现 {len(books)} 个书文件夹（按书分别处理，不要合并）:")
+            for i, b in enumerate(books, 1):
+                print(f"\n── 第 {i} 本 ──")
+                print_book_report(b)
+    elif '--json' in sys.argv:
         print(json.dumps(rep, ensure_ascii=False, indent=2))
     else:
         print_report(rep)
