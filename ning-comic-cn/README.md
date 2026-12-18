@@ -1,0 +1,58 @@
+# ning-comic-cn
+
+把英文漫画做成中文标注版（开工前先做环境与素材检查、写好处理计划，再按规则逐页处理）：气泡里直接显示中文（英文被盖掉，原文另存台词 Markdown），旁白/画面文字配小标签，必要时在页面空白处补【背景】/【人物】注释。排版自动化，每页人工看页写一份 JSON 定位配置。不绑定任何作品或目录，换一本漫画、换一台电脑、换一个 agent 都能用。
+
+## 适合什么任务
+
+适合给英文原版漫画做整期汉化、续做某几页、改译某页或重排已有标注页。输入素材支持 CBR/CBZ（首选，原画质）、ZIP/RAR/7z/CB7、PDF、EPUB（应急）、图片文件夹；若只要纯文本双语台词（不做图上标注），可直接让助手逐页转写翻译。
+
+调用方式：**仅手动唤起**（SKILL.md frontmatter 里设了 `disable-model-invocation: true`，并配了 `argument-hint`），agent 不会自行触发，需要在提示词里写出技能名或明确指定使用本 skill。
+
+用法提示词示例：
+
+> 用 ning-comic-cn 把 《XXX》第 1 期做成中文标注版。原文件在 `/Users/me/Downloads/xxx.cbr`，成品放桌面。
+> 用 ning-comic-cn 继续做 Secret Wars 000 第 4 页的中文标注，沿用现有配置和样式。
+> 用 ning-comic-cn 翻译这本漫画的台词，先只出中英对照文本，不做图上标注。
+
+## 使用前准备
+
+- 原始漫画文件（CBR/CBZ 最优）或下载链接；告诉助手放在哪个目录，或直接传附件。没说放哪时助手会问，并默认在桌面建 `<作品名>/`。
+- 有 Python 3 环境的 agent 即可（豆包工作自带沙箱 Python + Pillow，直接可用）。其它 agent 若系统 Python 缺 Pillow，助手会先说明再提议在作品目录建独立 `.venv`（需你同意）；解 CBR 需要 `bsdtar`（macOS/Win10+ 自带），PDF 需要 PyMuPDF 或 pdftoppm。
+- 中文字体：自动找冬青黑体/苹方/微软雅黑/Noto CJK；Linux 没有中文字体时可指定字体路径或安装字体包（助手会先询问）。
+
+## 目录规程（新建时）
+
+```
+<作品目录>/
+├─ 输入物/                 原始素材（只读）
+├─ 中间产物/页面/<期号>/   p001.jpg…（编号=页序）
+├─ 中间产物/configs/       p<期号>_p<页号>.json
+├─ 中间产物/参考/          缩图、网格裁图
+└─ 输出物/                 台词 md 与 标注页/ 成品 jpg
+```
+
+已有项目目录（如 `汉化工具/` + `台词翻译/`）会直接沿用，不搬迁。
+
+## 如何交付
+
+单页样张用图片卡片发图；整期成品存 `输出物/标注页/`。可指定：哪些期哪些页、是否加【背景】/【人物】注释、是否打包 PDF/EPUB。收尾会说明用了哪套 Python、装了什么。
+
+## 目录
+
+- `SKILL.md`：准备阶段（Gate：扫描盘点 → 确认范围 → 建目录 → 环境准备 → 解页 → 素材准入检查 → 处理计划）→ 正式处理（转写翻译 → 写配置 → 出图 → 质检 → 交付）。
+- `scripts/make_page.py`：读 JSON 配置，一页图 → 涂白气泡、按轮廓排中文、画标签与注释，存 JPEG。
+- `scripts/scan_inputs.py`：只读扫描目录，盘点素材（格式/页数/疑似期号）、已有进度和建议。
+- `scripts/check_env.py`：环境自检（Python/Pillow/中文字体/解包工具/PDF 渲染）。
+- `scripts/extract_pages.py`：把 CBR/CBZ/ZIP/RAR/7z/PDF/EPUB/图片文件夹解成 `p001.jpg…`。
+- `scripts/inspect_material.py`：素材准入检查（低清页/跨页/空白页/尺寸异常，可生成联系表供目检）。
+- `scripts/shrink.py`：缩图到适合读图的尺寸（跨平台）。
+- `scripts/grid_crop.py`：裁区域叠 50px 网格，量坐标。
+- `scripts/find_blank.py`：找纯白空白带（注释/标签落点）。
+- `references/workspace-and-inputs.md`：素材格式、目录规程、附件/链接落地、页序。
+- `references/environment.md`：依赖清单、沙箱优先、各系统安装命令、降级方案。
+- `references/page-layout.md`：配置字段、坐标量法、排字机制、排查表。
+- `references/translation-and-notes.md`：转写、翻译、注释规则与示例。
+- `references/example-p000_03.json`：一页完整配置样例。
+- `references/cases.example.md`：使用记录空白模板。
+
+安装方法见[仓库首页](../README.md)。

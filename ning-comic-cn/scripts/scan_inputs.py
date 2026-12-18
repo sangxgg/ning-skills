@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""扫描一个目录（或单个文件），盘点漫画素材与已有进度，给出结构化报告。
+
+用法:
+    python3 scan_inputs.py <目录或文件> [--json]
+
+报告内容:
+  1) 目录里有哪些作品（多作品并存时逐个列出）
+  2) 每个素材：文件名、格式、大小、页数、页序首尾、疑似期号
+  3) 是否已有项目结构（新三区 / 旧结构 汉化工具+台词翻译），已有产物（台词 md / 标注页 / 配置 / 解页）
+  4) 疑似问题和下一步建议
+
+只读操作，不改任何文件。
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+
+IMG_EXT = ('.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tif', '.tiff')
+COMIC_EXT = ('.cbr', '.cbz', '.zip', '.rar', '.7z', '.cb7', '.pdf', '.epub')
+ISSUE_PATTERNS = [
+    r'#\s*(\d{1,3})',
+    r'第\s*(\d{1,3})\s*[话话期卷]',
+    r'(?:issue|ep|chapter|ch|vol)\s*[-_. ]?(\d{1,3})',
+    r'(?:^|[\s_\-\(\[\.])(\d{2,3})(?:[\s_\)\]\.\-]|$)',   # 000 / 01 / 12 之类
+]
+
+
+def natkey(s):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', s)]
+
+
+def count_images(names):
+    return sorted([n for n in names if n.lower().endswith(IMG_EXT)], key=natkey)
+
+
+def guess_issue(name):
+    stem = os.path.splitext(os.path.basename(name))[0]
+    for pat in ISSUE_PATTERNS:
+        m = re.search(pat, stem, flags=re.I)
+        if m:
+            return m.group(1)
+    return None
+
+
+def probe_comic(path):
+    ext = os.path.splitext(path)[1].lower()
+    info = {'format': ext.lstrip('.'), 'pages': None, 'first': None, 'last': None, 'note': ''}
+    try:
+        if ext in ('.cbz', '.zip', '.epub'):
+            with zipfile.ZipFile(path) as z:
+                imgs = count_images([n for n in z.namelist() if not n.endswith('/') and '__MACOSX' not in n])
+                if ext == '.epub':
+                    # EPUB 里图片可能包在 xhtml 中，只统计单独图片文件
+                    imgs = [n for n in imgs if not n.lower().endswith(('.html', '.xhtml', '.opf', '.ncx'))]
+                    info['note'] = 'EPUB 图片通常为低清；按 spine 顺序解页，页数可能含封面/彩蛋页'
+                info['pages'] = len(imgs)
+                if imgs:
+                    info['first'], info['last'] = os.path.basename(imgs[0]), os.path.basename(imgs[-1])
+                if not imgs:
+                    info['note'] = (info['note'] + ' ' if info['note'] else '') + 'ZIP 内没找到图片（可能 EPub 用 XHTML 包图，解页时会处理）'
+        elif ext in ('.cbr', '.rar', '.cb7', '.7z', '.pdf'):
+            if ext == '.pdf':
+                try:
+                    import fitz  # PyMuPDF
+                    doc = fitz.open(path)
+                    info['pages'] = doc.page_count
+                    info['note'] = 'PDF：解页时按 150dpi 渲染成图'
+                except Exception:
+                    info['note'] = 'PDF：尚未安装 PyMuPDF/pdftoppm，无法预读页数（解页时需要）'
+            else:
+                tool = shutil.which('bsdtar') or shutil.which('7z') or shutil.which('7zz') or shutil.which('unrar')
+                if not tool:
+                    info['note'] = '缺解包工具（bsdtar/7z/unrar），无法预读'
+                else:
+                    cmd = [tool, '-tf', path]
+                    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+                    names = [l.strip() for l in r.stdout.splitlines() if l.strip()]
+                    imgs = count_images(names)
+                    info['pages'] = len(imgs)
+                    if imgs:
+                        info['first'], info['last'] = os.path.basename(imgs[0]), os.path.basename(imgs[-1])
+    except Exception as e:  # noqa: BLE001
+        info['note'] = f'探测失败: {e}'
+    return info
+
+
+def scan_dir(base):
+    """返回这个目录的盘点结果。"""
+    base = os.path.abspath(base)
+    out = {'path': base, 'comics': [], 'image_dirs': [], 'structure': None, 'progress': {}, 'suggestions': []}
+
+    # 目录结构
+    subs = set(os.listdir(base)) if os.path.isdir(base) else set()
+    if {'输入物', '中间产物', '输出物'} & subs:
+        out['structure'] = '新三区（输入物/中间产物/输出物）'
+    elif {'汉化工具', '台词翻译'} & subs:
+        out['structure'] = '旧结构（汉化工具/台词翻译）'
+    elif os.path.isdir(base):
+        out['structure'] = '未建结构（普通目录）'
+
+    # 素材：扫描 base 及其下最多 2 层子目录（跳过项目内部目录）
+    SKIP = {'输入物', '中间产物', '输出物', '汉化工具', '台词翻译', '.venv', '参考',
+            'configs', '标注页', '页面', '工作目录', '__pycache__', '.git'}
+    seen = set()
+    for root, dirs, files in os.walk(base):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP and not d.startswith('.'))
+        depth = os.path.relpath(root, base).count(os.sep)
+        if depth >= 2:
+            dirs[:] = []
+        for f in sorted(files):
+            p = os.path.join(root, f)
+            if f.lower().endswith(COMIC_EXT) and p not in seen:
+                seen.add(p)
+                st = os.stat(p)
+                rel = os.path.relpath(p, base)
+                item = {'file': rel, 'size_mb': round(st.st_size / 1048576, 1),
+                        'issue_guess': guess_issue(f)}
+                item.update(probe_comic(p))
+                out['comics'].append(item)
+        if depth >= 1 and root != base:
+            imgs = [x for x in files if x.lower().endswith(IMG_EXT)]
+            if len(imgs) >= 3:
+                rel = os.path.relpath(root, base)
+                out['image_dirs'].append({'dir': rel, 'pages': len(imgs), 'issue_guess': guess_issue(rel)})
+
+    # 已有进度
+    prog = {}
+    def listdir(p):
+        return sorted(os.listdir(p)) if os.path.isdir(p) else []
+    for cand in ('输出物', '台词翻译'):
+        p = os.path.join(base, cand)
+        if os.path.isdir(p):
+            prog['台词md'] = [x for x in listdir(p) if x.endswith('.md')]
+            bz = os.path.join(p, '标注页')
+            if os.path.isdir(bz):
+                prog['标注页'] = len(listdir(bz))
+    for cand in ('中间产物/configs', '汉化工具/configs'):
+        p = os.path.join(base, cand)
+        if os.path.isdir(p):
+            prog['配置'] = len([x for x in listdir(p) if x.endswith('.json')])
+    for cand in ('中间产物/页面', '汉化工具/工作目录'):
+        p = os.path.join(base, cand)
+        if os.path.isdir(p):
+            prog['已解页目录'] = {d: len([x for x in listdir(os.path.join(p, d)) if x.lower().endswith(IMG_EXT)])
+                                  for d in listdir(p) if os.path.isdir(os.path.join(p, d))}
+    out['progress'] = prog
+
+    # 建议
+    if not out['comics'] and not out['image_dirs']:
+        out['suggestions'].append('目录里没发现可用的漫画素材（CBR/CBZ/ZIP/RAR/7z/PDF/EPUB 或图片文件夹），请让用户确认路径或提供文件。')
+    if out['structure'] == '未建结构（普通目录）':
+        out['suggestions'].append('还没建作品目录：确认作品名后新建 输入物/ 中间产物/ 输出物/，把素材放进 输入物/（或先问用户是否就在原目录建）。')
+    # 同一期多版本 / 各格式的汇总建议（去重，避免逐个文件刷屏）
+    by_issue = {}
+    for c in out['comics']:
+        ig = c.get('issue_guess') or '(期号未识别)'
+        by_issue.setdefault(ig, []).append(c)
+    pdf_need = False
+    for ig, items in sorted(by_issue.items(), key=lambda kv: natkey(kv[0])):
+        fmts = [x['format'] for x in items]
+        if len(items) > 1:
+            out['suggestions'].append(
+                f'期号 {ig} 有 {len(items)} 个版本（{", ".join(fmts)}）：默认取 CBR/CBZ 原画质（没有就 PDF，最后才 EPUB），其余留作备用；用户指定了版本就听用户的。')
+        for x in items:
+            if x['size_mb'] < 1 and x['format'] in ('cbz', 'cbr'):
+                out['suggestions'].append(f"{x['file']} 只有 {x['size_mb']}MB，可能是低清或采样版，先提醒用户。")
+            if x['format'] == 'pdf' and 'PyMuPDF' in x.get('note', ''):
+                pdf_need = True
+    if pdf_need:
+        out['suggestions'].append('有 PDF 素材，但本环境还缺 PDF 渲染工具；确实要解 PDF 时先问用户是否安装（见 environment.md）。')
+    if out['structure'] == '旧结构（汉化工具/台词翻译）':
+        out['suggestions'].append('检测到旧结构，沿用旧目录/旧命名/旧页序（尾号+1=页序），不要迁移。')
+    return out
+
+
+def print_report(rep):
+    print(f"扫描目录: {rep['path']}")
+    print(f"目录结构: {rep['structure']}")
+    if rep['comics']:
+        print(f"\n素材（{len(rep['comics'])} 个）:")
+        for c in rep['comics']:
+            pages = c['pages'] if c['pages'] is not None else '?'
+            extra = f"  首/尾: {c['first']} .. {c['last']}" if c.get('first') else ''
+            note = f"  [{c['note']}]" if c.get('note') else ''
+            print(f"  - {c['file']} | {c['format']} | {c['size_mb']}MB | {pages} 页 | 疑似期号 {c['issue_guess']}{extra}{note}")
+    else:
+        print('\n素材: 未发现')
+    if rep['image_dirs']:
+        print('\n图片文件夹:')
+        for d in rep['image_dirs']:
+            print(f"  - {d['dir']}/ | {d['pages']} 张 | 疑似期号 {d['issue_guess']}")
+    if rep['progress']:
+        print('\n已有进度:')
+        for k, v in rep['progress'].items():
+            print(f"  - {k}: {v}")
+    if rep['suggestions']:
+        print('\n提示/建议:')
+        for s in rep['suggestions']:
+            print(f"  - {s}")
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    if not args:
+        print(__doc__)
+        sys.exit(1)
+    target = os.path.abspath(args[0])
+    if os.path.isfile(target):
+        item = {'file': os.path.basename(target), 'size_mb': round(os.path.getsize(target) / 1048576, 1),
+                'issue_guess': guess_issue(target)}
+        item.update(probe_comic(target))
+        rep = {'path': os.path.dirname(target), 'comics': [item], 'image_dirs': [],
+               'structure': None, 'progress': {}, 'suggestions': []}
+    else:
+        rep = scan_dir(target)
+    if '--json' in sys.argv:
+        print(json.dumps(rep, ensure_ascii=False, indent=2))
+    else:
+        print_report(rep)
+
+
+if __name__ == '__main__':
+    main()

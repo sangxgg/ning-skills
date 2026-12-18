@@ -45,7 +45,23 @@ Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy�
 
 [查看详细说明](./ning-teach/README.md)
 
-简单区分：**润色现有稿件**用 `ning-polish`；**根据素材写新稿**用 `ning-write`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`；**设计互动课程**用 `ning-teach`。
+### [ning-thread：分析社区讨论帖](./ning-thread/SKILL.md)
+
+想把社区讨论帖、评论串或论坛话题整体弄清楚时使用：梳理原帖及关联文章、讨论主题、热度、观点交锋和有价值的内容，适合全面理解讨论、调研问题或为写作收集素材。
+
+> 用法提示词示例：用 ning-thread 分析这篇讨论帖，梳理主要观点和争论，我要用它当写作素材。
+
+[查看详细说明](./ning-thread/README.md)
+
+### [ning-comic-cn：英文漫画做成中文标注版](./ning-comic-cn/SKILL.md)
+
+仅手动唤起（`disable-model-invocation: true`）。把英文漫画（CBR/CBZ 原画质）逐页转写翻译，中文直接排进气泡（英文被盖掉，原文另存台词 Markdown），旁白/画面文字加红框小标签，必要时在页面空白处补【背景】/【人物】注释。支持整期汉化、续做某几页、改译或重排。
+
+> 用法提示词示例：用 ning-comic-cn 继续做 Secret Wars 000 第 4 页的中文标注，沿用现有配置和样式。
+
+[查看详细说明](./ning-comic-cn/README.md)
+
+简单区分：**润色现有稿件**用 `ning-polish`；**根据素材写新稿**用 `ning-write`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`；**设计互动课程**用 `ning-teach`；**分析讨论帖**用 `ning-thread`；**漫画中文化**用 `ning-comic-cn`。
 
 
 
@@ -63,7 +79,7 @@ cp -R /path/to/ning-skills/ning-polish .agents/skills/
 
 把 `/path/to/ning-skills` 换成仓库在自己电脑上的位置；其他 skill 也可按需复制。其他工具的安装目录和发现方式可能不同，请查看对应工具说明。
 
-`ning-polish` 的可选检查脚本需要 Python 3；`ning-skill-review` 的自检脚本需要 Bash 和常见命令行工具。这些检查不能替代人工核对内容。
+`ning-polish` 的可选检查脚本需要 Python 3；`ning-skill-review` 的自检脚本需要 Bash 和常见命令行工具；`ning-comic-cn` 需要 Python 3 + Pillow（解 CBR 需 bsdtar，PDF 需 PyMuPDF 或 pdftoppm）。这些检查不能替代人工核对内容。
 
 
 
