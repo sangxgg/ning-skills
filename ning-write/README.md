@@ -20,6 +20,22 @@
 
 可以要求直接在对话中给出正文，或保存为文件；需要先审阅提纲时，请在请求中说明。也可以指定标题、章节顺序、语气和待补充的位置。
 
+写作模式与文章类型分别选择：`quick` 适合目标明确的简单任务，`standard` 为默认，`deep` 适合多来源长文或重要稿件。各模式都核对事实和限制；未指定模式时不会因此额外提问。
+
+过程记录默认 `minimal`，只交付正文；可要求 `standard`，另存素材与依据，或 `traceable`，另存素材与依据、写作方案、初稿和核对记录。用户指定的交付方式优先；例如要求仅在对话交付时，不会为了留痕自动创建文件。提纲只有在你要求先审阅时才会等待确认。
+
+例如：
+
+> 用 ning-write 的 deep 模式，根据这些访谈和笔记写博客，保存 traceable 过程记录。
+
+> 用 ning-write 快速写一段介绍，只在对话里给正文。
+
+## 可选偏好与术语表
+
+可使用项目级 `.baoyu-skills/ning-write/EXTEND.md` 和用户级配置保存默认读者、文章类型、模式、语气、交付方式和术语。用户级位置优先查找 `${XDG_CONFIG_HOME:-$HOME/.config}/baoyu-skills/ning-write/EXTEND.md`，不存在时查找 `~/.baoyu-skills/ning-write/EXTEND.md`。两层按字段合并，本轮明确要求优先于项目配置，项目配置优先于用户配置。没有配置时直接使用，不需要首次设置。
+
+配置示例与精确的合并规则见 [references/preferences.md](references/preferences.md)。可以在配置中引用与 `baoyu-translate` 共用的 Markdown 或 YAML 术语文件；相对路径以声明它的配置文件为基准。过程文件的内容和命名见 [references/artifacts.md](references/artifacts.md)。
+
 ## 评估本 skill 的改动
 
 `evals/` 包含测试素材、任务和预期，用于检查读者理解、事实依据、写作约束与输入交互。评估不会自动运行；改动 skill 后，可用这些案例检查相关行为，并说明实际运行情况。
@@ -29,6 +45,8 @@
 - `SKILL.md`：根据素材撰写、核对和交付的流程。
 - `references/writing-rules.md`：内容组织、事实依据和表达核对规则。
 - `references/community-discussion.md`：以社区讨论为核心素材时的选题、组织与核对指引。
+- `references/preferences.md`：可选配置、加载优先级和术语表格式。
+- `references/artifacts.md`：过程记录级别、交付内容和文件命名规则。
 - `evals/cases/`：行为评估案例。
 - `evals/expectations.md`：各案例的预期结果。
 
