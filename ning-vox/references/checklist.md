@@ -74,8 +74,9 @@ ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_
 | 字幕挤成 3 行、压主体 | 单条太长 / 底图主体太低 | 拆成两条（≤20 字），或改底图/调 `x,y` |
 | 字幕与旁白不同步 | 用了旧 manifest / 手工时间写错 | 用 `--manifest` 自动生成，或按最新 manifest 重写 |
 | 预览帧正常、成片不对 | timeline 镜头时间有缝或重叠 | shots 首尾必须相接盖满全片；最后 `end` ≥ 音轨时长 |
-| clip 镜头卡住或黑帧 | clip 太短 / 解码失败 | 脚本会循环补足；仍黑就检查 clip 能否单独播放、分辨率是否正常 |
-| `timeline 校验不通过：镜间隙…` | shots 有空隙/重叠、首镜不在 0、文件不存在 | 按报错列表修 `shots`：从 0 开始、`end` = 下一镜 `start`、补全最后到总时长 |
+| clip 镜头卡住或黑帧 | clip 比镜头短 | 脚本会循环补足；多出来截断。**解码失败**在渲染前就会被拦下并报出镜号（`镜N clip 无法解码`），重新导出该镜即可，不会补黑帧 |
+| `镜N 图片无法打开/已损坏` | 图片文件损坏或不是图片 | 重新导出/换掉该镜图片，再跑 |
+| `timeline 校验不通过：镜间隙…` | shots 有空隙/重叠、首镜不在 0、文件不存在 | 按报错列表修 `shots`：从 0 开始、`end` = 下一镜 `start`、补全最后到总时长。常见原因：把旁白段落的 start/end 直接抄进了 shots（段间有 0.28s 停顿、片头有 0.20s 留白）——镜头要连续、字幕才用旁白时间，见 render.md「两套时间」 |
 | `timeline 没有 subtitles，也没传 --manifest` | 字幕没写、也没给 manifest | 有旁白加 `--manifest 02-旁白/manifest.json`；路径 C 把 `subtitles` 写进 timeline；真不要字幕加 `--no-subtitles` |
 | `manifest 文件不存在` | 路径 C 误传了 `--manifest` | 路径 C 没有 manifest，把字幕写进 timeline |
 | `--total 超过镜头结尾` | 镜头没排到目标时长 | 把最后一镜 `end` 延到目标时长，或改 `--total` |
@@ -84,6 +85,7 @@ ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_
 | `片尾静音会达 X 秒`（laowang / assemble_human） | 旁白/录音合计远短于 `--total`：漏段或目标偏大 | 检查稿子和录音段号是否齐全；或把 `--total` 改成和目标一致；不要绕过 |
 | `旁白太长：内容 X s 超出目标` | 稿子字数超了或 `--total` 太小 | 回口播稿删字（不提 speed）或加大 `--total` 并同步目标时长 |
 | `录音段号与口播稿对不上：缺 02…` | 漏录 / 命名错 / 多文件 | 按 `01..NN` 对齐稿子补录或重命名；未编号、重复编号也会单独报错 |
+| `这些录音有问题…几乎没有声音` | 某段是全静音或峰值过低（没录上/静音文件），脚本会列出全部问题段号 | 只请用户补录列出的那几段（其余不用重录），替换后重跑 |
 | 改了一段稿子，其他段要不要重 synth | 不需要 | 原命令重跑：`01.meta.json` 没变的段自动复用，只补改过/失败的段；`--only 03` 只重跑一段；`--force` 才全部重来 |
 | 章节标编号错位 | 没跟旁白序号走 | 回分镜表核对「第一…第七」出现的秒数，改 `chips` 起止与 `num` |
 | 成片偏大（> 100 MB） | crf/preset 太高 | 正常 60 秒 1080p 约 30–70 MB；可 `--crf 20 --preset fast` 再压 |

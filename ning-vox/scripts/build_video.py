@@ -13,7 +13,8 @@
     python3 scripts/build_video.py --timeline 03-画面/timeline.json --manifest 02-旁白/manifest.json --preview-at 1.0,7.5
 
 规则：
-- shots 必须从 0 开始、首尾相接、文件存在，否则直接报错退出（不静默出黑帧）。
+- shots 必须从 0 开始、首尾相接、文件存在且能解码（图片打不开 / clip 解码失败会指出镜号并退出，不补黑帧）。
+- 导出 --srt 时按成片时长裁切：超出总时长的字幕条丢弃，跨尾的截断到成片结尾。
 - 字幕来源：timeline 的 subtitles → --manifest 自动生成 → 都没有就报错（路径 C 必须把字幕写进 timeline；不要字幕加 --no-subtitles）。
 - 总时长：--total 优先；否则 min(音轨时长, 镜头结尾)；无音轨时 = 镜头结尾（不再自动加尾巴）。--total 超过镜头结尾或长于音轨都会报错。
 
@@ -616,8 +617,8 @@ def parse_size(s):
 
 # ---------------- 时间线校验 ----------------
 
-def validate_timeline(tl, base):
-    """镜头必须从 0 开始、首尾相接、文件存在；否则明确报错，避免静默出黑帧/错位。"""
+def validate_timeline(tl, base, ffmpeg=None):
+    """镜头必须从 0 开始、首尾相接、文件存在且能解码；否则明确报错，避免静默出黑帧/错位。"""
     shots = sorted(tl.get("shots", []) or [], key=lambda s: float(s.get("start", 0)))
     if not shots:
         raise SystemExit("timeline 校验不通过：shots 不能为空，至少要有一个镜头")
@@ -633,6 +634,23 @@ def validate_timeline(tl, base):
         p = p if p.is_absolute() else Path(base) / p
         if not p.exists():
             problems.append(f"镜{i} 文件不存在：{p}")
+            continue
+        if "image" in s:
+            try:
+                with Image.open(p) as im:
+                    im.verify()
+            except Exception as e:  # noqa: BLE001
+                problems.append(f"镜{i} 图片无法打开/已损坏：{p}（{type(e).__name__}: {e}）")
+        elif ffmpeg:
+            try:
+                r = subprocess.run([ffmpeg, "-v", "error", "-i", str(p), "-frames:v", "1", "-f", "null", "-"],
+                                   capture_output=True, text=True, timeout=120)
+                err = (r.stderr or "").strip()
+                if r.returncode != 0 or err:
+                    first = err.splitlines()[0] if err else f"退出码 {r.returncode}"
+                    problems.append(f"镜{i} clip 无法解码：{p}（{first}）")
+            except Exception as e:  # noqa: BLE001
+                problems.append(f"镜{i} clip 解码检查失败：{p}（{type(e).__name__}: {e}）")
     if abs(float(shots[0]["start"])) > 0.05:
         problems.append(f"第 1 镜从 {shots[0]['start']}s 开始：镜头必须从 0 开始")
     for a, b in zip(shots, shots[1:]):
@@ -643,7 +661,7 @@ def validate_timeline(tl, base):
     if problems:
         raise SystemExit(
             "timeline 校验不通过：\n  - " + "\n  - ".join(problems)
-            + "\n请让 shots 从 0 开始、首尾相接盖满全片，并确认每镜图片/clip 存在。")
+            + "\n请让 shots 从 0 开始、首尾相接盖满全片，并确认每镜图片/clip 存在且能正常打开。")
     return shots
 
 
@@ -713,7 +731,7 @@ def main(argv=None):
     if args.no_chips:
         tl["chips"] = []
 
-    shots = validate_timeline(tl, base)
+    shots = validate_timeline(tl, base, ffmpeg)
     shots_end = max(float(s["end"]) for s in shots)
 
     audio_path = None
@@ -748,12 +766,20 @@ def main(argv=None):
 
     r = Renderer(tl, base, W, H, fps, font_path, font_index, ffmpeg)
     subs = r.subs
-    late = [s for s in subs if float(s.get("end", 0)) > total + 0.05]
+    late = [s for s in subs if float(s.get("start", 0)) >= total - 0.05 or float(s.get("end", 0)) > total + 0.05]
     if late:
-        print(f"提示：{len(late)} 条字幕超出总时长 {total:.2f}s（最后一条到 {max(float(s['end']) for s in late):.2f}s），超出部分不会显示")
+        print(f"提示：{len(late)} 条字幕超出总时长 {total:.2f}s，超出部分不会显示，SRT 里也会裁掉/截断")
     if args.srt:
-        write_srt(subs, args.srt)
-        print(f"字幕：{args.srt}（{len(subs)} 条）")
+        srt_subs = []
+        for s in subs:
+            if float(s.get("start", 0)) >= total - 0.05:
+                continue
+            c = dict(s)
+            c["end"] = round(min(float(s["end"]), total), 3)
+            if c["end"] - float(c["start"]) > 0.05:
+                srt_subs.append(c)
+        write_srt(srt_subs, args.srt)
+        print(f"字幕：{args.srt}（{len(srt_subs)} 条，已按成片时长 {total:.2f}s 裁切）")
 
     if not args.preview_at and not args.out:
         raise SystemExit("缺 --out（成片输出路径）；只出静帧预览请用 --preview-at")

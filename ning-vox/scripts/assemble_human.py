@@ -9,7 +9,7 @@
 校验（缺了会直接报错退出，不写出看似成功的成品）：
   - 未编号文件、重复编号 → 报错；
   - 传了 --script：录音段号必须和稿子逐段一一对应（缺段 / 多段 / 乱号都报错）；
-  - 某段录音几乎无声（< 0.15s）→ 报错；
+  - 某段录音几乎无声（峰值 < 0.005，或裁后有效内容 < 0.15s）→ 报错并列出生问题的段号；
   - 片尾静音超过 --max-tail（默认 2.0s）或内容太长放不下 → 报错。
 脚本参数与 laowang_tts.py 一致：片头 0.20 / 普通 0.28 / 结构 0.55（结构转折段读稿子头 # struct-after）。
 输出：preview-旁白.wav、manifest.json（每段 start/end；字幕时间轴用它）。
@@ -155,9 +155,14 @@ def main(argv=None):
             print(f"  {cid} {p.name}")
         return
 
-    clips, entries = [], []
+    clips, entries, problems = [], [], []
     for cid, p in resolved:
-        x = trim(decode(p))
+        raw = decode(p)
+        peak = float(np.abs(raw).max()) if len(raw) else 0.0
+        if peak < 0.005:
+            problems.append(f"{cid} 几乎没有声音（峰值 {peak:.4f}，{p.name}）")
+            continue
+        x = trim(raw)
         f = int(0.005 * SR)
         if len(x) > 2 * f:
             x = x.copy()
@@ -165,10 +170,15 @@ def main(argv=None):
             x[-f:] *= np.linspace(1, 0, f)
         dur = len(x) / SR
         if dur < 0.15:
-            raise SystemExit(f"{cid} 录音几乎无声（{dur:.2f}s）：{p.name}。请检查文件或重录这一段。未写出 preview-旁白.wav。")
+            problems.append(f"{cid} 有效内容太短（{dur:.2f}s，{p.name}）")
+            continue
         clips.append(x)
         entries.append(dict(id=cid, text=texts.get(cid, ""), duration=round(dur, 2), bad=[]))
         print(f"{cid} {dur:.2f}s  {p.name}")
+    if problems:
+        raise SystemExit(
+            "这些录音有问题，请只补录/更换它们后再跑（其余段不用动）：\n  - " + "\n  - ".join(problems)
+            + "\n未写出 preview-旁白.wav。")
 
     TOTAL, LEAD, GAP, STRUCT_GAP = args.total, args.lead, args.gap, args.struct_gap
     clip_sum = sum(len(c) for c in clips) / SR
