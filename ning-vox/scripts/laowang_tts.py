@@ -4,12 +4,16 @@
 用法：
     python3 scripts/laowang_tts.py --script 01-口播/口播稿-老王式.txt --out-dir 02-旁白 --total 60
     python3 scripts/laowang_tts.py --script ... --out-dir ... --only 03     # 只重跑第 3 段，其余复用
+    python3 scripts/laowang_tts.py --script ... --out-dir ... --force      # 全稿重跑（改了声线/参数时用）
     python3 scripts/laowang_tts.py --script ... --dry-run                   # 只检查解析与停顿参数
 
 输入口播稿 txt：每行一个语气段「编号 台词」；# 开头是注释。
   头部可写 `# struct-after: 02,08` 指定结构转折段（其后停顿 --struct-gap）；不写则用参数或默认。
-产出（--out-dir 下）：01..NN.mp3、*.alignment.json、preview-旁白.wav、manifest.json
-停顿：片头 --lead 0.20s，普通段间 --gap 0.28s，结构转折 --struct-gap 0.55s，片尾补足（1–1.8s）。
+产出（--out-dir 下）：01..NN.mp3、*.alignment.json、*.meta.json（台词+参数的缓存指纹）、preview-旁白.wav、manifest.json
+缓存：每段旁边有 .meta.json，记录台词、音色、模型、参数；重跑时台词和参数没变的段直接复用，
+      改过的段、失败没生成的段自动补跑（中断后重跑会接着做，不会全部重合成）。--force 强制全部重跑。
+停顿：片头 --lead 0.20s，普通段间 --gap 0.28s，结构转折 --struct-gap 0.55s，片尾补足（0.35–1.8s）。
+      片尾静音仍超过 --max-tail（默认 2.0s）或内容超长放不下 → 直接报错退出，不写出一份看似成功的坏成品。
 某段无标点处静音 > 0.22s（如 "AI" 被劈成 A…I）判废重合成，最多 --takes 次。
 依赖：同目录 doubao_tts.py、numpy；音频解码优先 afconvert（macOS），否则 ffmpeg。
 """
@@ -103,7 +107,9 @@ def main(argv=None):
     ap.add_argument("--gap", type=float, default=0.28, help="普通段间停顿")
     ap.add_argument("--struct-gap", type=float, default=0.55, help="结构转折处停顿")
     ap.add_argument("--struct-after", default=None, help="结构转折段 id，逗号分隔（默认读稿子头 # struct-after，否则 02,08）")
-    ap.add_argument("--only", default=None, help="只重合成这一段（其余复用已有 mp3 / alignment）")
+    ap.add_argument("--only", default=None, help="只重合成这一段（其余复用已有且与当前稿子匹配的 mp3 / alignment）")
+    ap.add_argument("--force", action="store_true", help="忽略缓存，全部重新合成（改了声线/参数时用）")
+    ap.add_argument("--max-tail", type=float, default=2.0, help="片尾静音上限（秒）；超过视为漏段或 --total 过大，直接报错")
     ap.add_argument("--takes", type=int, default=4, help="每段最多合成几次选优")
     ap.add_argument("--dry-run", action="store_true", help="只解析与打印，不调用 TTS")
     args = ap.parse_args(argv)
@@ -125,21 +131,56 @@ def main(argv=None):
         return
     if len(chunks_src) < 2:
         raise SystemExit("至少需要 2 段口播稿")
+    if args.only and args.only not in {c[0] for c in chunks_src}:
+        raise SystemExit(f"--only {args.only} 不在口播稿段号里：{', '.join(c[0] for c in chunks_src)}")
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    fingerprint = dict(text="", voice=dt.VOICE, model=dt.MODEL, settings=dt.DEFAULT_VOICE_SETTINGS)
+
+    def meta_path(cid):
+        return out_dir / f"{cid}.meta.json"
+
+    def cached(cid):
+        """已有 mp3/alignment/meta 且台词、音色、参数与当前一致 → 返回 alignment；否则 None。"""
+        mp3, al_path = out_dir / f"{cid}.mp3", out_dir / f"{cid}.alignment.json"
+        if not (mp3.exists() and mp3.stat().st_size > 0 and al_path.exists() and meta_path(cid).exists()):
+            return None
+        try:
+            m = json.loads(meta_path(cid).read_text(encoding="utf-8"))
+            if any(m.get(k) != v for k, v in fingerprint.items() if k != "text"):
+                return None
+            if m.get("text") != fingerprint["text"]:
+                return None
+            return json.loads(al_path.read_text(encoding="utf-8"))
+        except Exception:
+            return None
+
     entries = []
     for cid, text in chunks_src:
+        fingerprint["text"] = text
         mp3 = out_dir / f"{cid}.mp3"
         al_path = out_dir / f"{cid}.alignment.json"
         if args.only and cid != args.only:
-            if not (mp3.exists() and al_path.exists()):
-                raise SystemExit(f"--only {args.only} 时其余段必须已存在：缺 {cid}.mp3 / {cid}.alignment.json")
-            al = json.loads(al_path.read_text())
+            al = cached(cid)
+            if al is None:
+                raise SystemExit(
+                    f"--only {args.only} 时其余段必须与当前稿子/参数一致，但 {cid} 缺失或已过期。\n"
+                    f"去掉 --only 整稿重跑即可：会复用没变的段，只补过期的段。")
             w = flat(al)
             dur = (w[-1]["endTime"] - w[0]["startTime"]) if w else 0.0
-            entries.append(dict(id=cid, text=text, duration=round(dur, 2), bad=[]))
-            print(f"{cid} 复用 {dur:.2f}s")
+            entries.append(dict(id=cid, text=text, duration=round(dur, 2), bad=check(al, text)))
+            print(f"{cid} 复用 {dur:.2f}s（--only {args.only}）")
             continue
+        if not args.force and not (args.only and cid == args.only):
+            al = cached(cid)
+            if al is not None:
+                w = flat(al)
+                dur = (w[-1]["endTime"] - w[0]["startTime"]) if w else 0.0
+                bad = check(al, text)
+                entries.append(dict(id=cid, text=text, duration=round(dur, 2), bad=bad))
+                print(f"{cid} 复用 {dur:.2f}s（台词与参数未变）", flush=True)
+                continue
+
         best = None
         for attempt in range(1, args.takes + 1):
             try:
@@ -159,10 +200,12 @@ def main(argv=None):
             if not bad:
                 break
         if best is None:
-            raise SystemExit(f"{cid} 合成失败（{args.takes} 次都没拿到音频）；检查 Key / 网络后重试，或换路径 B/C")
+            raise SystemExit(f"{cid} 合成失败（{args.takes} 次都没拿到音频）；检查 Key / 网络后重试，"
+                             f"已成功的段已缓存，重跑只会补失败和过期的段；也可换路径 B/C")
         _, _, au, al, bad, dur = best
         mp3.write_bytes(au)
         al_path.write_text(json.dumps(al, ensure_ascii=False, indent=1), encoding="utf-8")
+        meta_path(cid).write_text(json.dumps(dict(id=cid, **fingerprint), ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{cid} {dur:.2f}s 异常{bad}  {text[:22]}…", flush=True)
         entries.append(dict(id=cid, text=text, duration=round(dur, 2), bad=bad))
 
@@ -198,6 +241,17 @@ def main(argv=None):
         tail = TOTAL - clip_sum - LEAD - gap * n_norm - STRUCT_GAP * n_struct
     else:
         gap = GAP
+
+    gaps_total = LEAD + gap * n_norm + STRUCT_GAP * n_struct
+    if tail > args.max_tail:
+        raise SystemExit(
+            f"片尾静音会达 {tail:.2f}s（旁白合计 {clip_sum:.2f}s，目标 {TOTAL:g}s，片尾上限 {args.max_tail:g}s）：\n"
+            f"  多半是稿子段数少了，或 --total 偏大。检查口播稿是否齐全，或把 --total 调小。未写出 preview-旁白.wav。")
+    if tail < 0.2:
+        raise SystemExit(
+            f"旁白太长：内容 {clip_sum:.2f}s + 停顿 {gaps_total:.2f}s = {clip_sum + gaps_total:.2f}s，"
+            f"目标只有 {TOTAL:g}s（片尾只剩 {tail:.2f}s）。\n"
+            f"  回口播稿删字（不改 speed），或把 --total 调大。未写出 preview-旁白.wav。")
 
     chunks = [np.zeros(int(LEAD * SR), dtype=np.float32)]
     t = LEAD

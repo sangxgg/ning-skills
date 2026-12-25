@@ -4,8 +4,18 @@
 用法：
     python3 scripts/build_video.py --timeline 03-画面/timeline.json --audio 02-旁白/带BGM.wav \
         --out 05-成片/成片.mp4 --srt 05-成片/字幕.srt
-    python3 scripts/build_video.py --timeline 03-画面/timeline.json --audio ... --out ... --preview-at 1.0,7.5
-    python3 scripts/build_video.py --timeline 03-画面/timeline.json --audio ... --out ... --size 960x540
+    python3 scripts/build_video.py --timeline 03-画面/timeline-trial.json --audio 02-旁白/旁白定稿.wav \
+        --total 15 --out 05-成片/试片-15s.mp4                 # 试片：显式 --total，镜头只放前几镜
+    python3 scripts/build_video.py --timeline 03-画面/timeline.json --audio 04-配乐/bgm.m4a \
+        --total 60 --out 05-成片/成片.mp4 --srt 05-成片/字幕.srt  # 路径 C：无旁白，有 BGM
+    python3 scripts/build_video.py --timeline 03-画面/timeline.json --total 60 \
+        --out 05-成片/成片.mp4 --srt 05-成片/字幕.srt             # 路径 C：纯无声（字幕写在 timeline 里）
+    python3 scripts/build_video.py --timeline 03-画面/timeline.json --manifest 02-旁白/manifest.json --preview-at 1.0,7.5
+
+规则：
+- shots 必须从 0 开始、首尾相接、文件存在，否则直接报错退出（不静默出黑帧）。
+- 字幕来源：timeline 的 subtitles → --manifest 自动生成 → 都没有就报错（路径 C 必须把字幕写进 timeline；不要字幕加 --no-subtitles）。
+- 总时长：--total 优先；否则 min(音轨时长, 镜头结尾)；无音轨时 = 镜头结尾（不再自动加尾巴）。--total 超过镜头结尾或长于音轨都会报错。
 
 timeline.json 字段（路径相对 timeline.json 所在目录）：
 {
@@ -21,7 +31,8 @@ timeline.json 字段（路径相对 timeline.json 所在目录）：
 }
 motion: static | zoom_in | zoom_out | pan_lr | pan_rl | zoom_in_pan；clip 忽略 motion（不足时长循环）。
 
-字幕也可以不写：传 --manifest 02-旁白/manifest.json，自动按语气段拆句并按字数分配时间。
+有旁白时字幕也可以不写：传 --manifest 02-旁白/manifest.json，自动按语气段拆句并按字数分配时间；
+无旁白（路径 C）没有 manifest，必须把 subtitles 写进 timeline.json。
 依赖：Pillow、ffmpeg（PATH 或 FFMPEG / NING_VOX_FFMPEG 环境变量，或 --ffmpeg）。
 """
 import argparse
@@ -603,20 +614,54 @@ def parse_size(s):
     return int(m.group(1)), int(m.group(2))
 
 
+# ---------------- 时间线校验 ----------------
+
+def validate_timeline(tl, base):
+    """镜头必须从 0 开始、首尾相接、文件存在；否则明确报错，避免静默出黑帧/错位。"""
+    shots = sorted(tl.get("shots", []) or [], key=lambda s: float(s.get("start", 0)))
+    if not shots:
+        raise SystemExit("timeline 校验不通过：shots 不能为空，至少要有一个镜头")
+    problems = []
+    for i, s in enumerate(shots, 1):
+        if "start" not in s or "end" not in s or float(s["end"]) <= float(s["start"]):
+            problems.append(f"镜{i} 起止时间不对：{s.get('start')}–{s.get('end')}")
+        if ("image" in s) == ("clip" in s):
+            problems.append(f"镜{i} 必须且只能写 image 或 clip 之一")
+            continue
+        rel = s.get("image") if "image" in s else s.get("clip")
+        p = Path(str(rel))
+        p = p if p.is_absolute() else Path(base) / p
+        if not p.exists():
+            problems.append(f"镜{i} 文件不存在：{p}")
+    if abs(float(shots[0]["start"])) > 0.05:
+        problems.append(f"第 1 镜从 {shots[0]['start']}s 开始：镜头必须从 0 开始")
+    for a, b in zip(shots, shots[1:]):
+        d = float(b["start"]) - float(a["end"])
+        if abs(d) > 0.05:
+            kind = "空隙" if d > 0 else "重叠"
+            problems.append(f"镜间隙 {a['end']}s→{b['start']}s：{kind} {abs(d):.2f}s")
+    if problems:
+        raise SystemExit(
+            "timeline 校验不通过：\n  - " + "\n  - ".join(problems)
+            + "\n请让 shots 从 0 开始、首尾相接盖满全片，并确认每镜图片/clip 存在。")
+    return shots
+
+
 # ---------------- 主流程 ----------------
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="timeline.json → MP4（镜头 + 字幕 + 章节标 + 音轨）")
     ap.add_argument("--timeline", required=True, help="timeline.json 路径")
-    ap.add_argument("--audio", default=None, help="音轨 wav/m4a（旁白或旁白+BGM）；不传则出无声片")
+    ap.add_argument("--audio", default=None, help="音轨 wav/m4a（旁白或旁白+BGM，路径 C 可传 BGM）；不传则出无声片")
     ap.add_argument("--out", default=None, help="输出 mp4（--preview-at 模式下可省略）")
     ap.add_argument("--manifest", default=None, help="manifest.json；timeline 没写 subtitles 时用它自动生成字幕")
     ap.add_argument("--srt", default=None, help="同时导出的 SRT 字幕路径")
-    ap.add_argument("--size", default=None, help="覆盖 timeline 的 size，如 1080x1920 或 960x540（草稿）")
+    ap.add_argument("--size", default=None, help="覆盖 timeline 的 size，如 1080x1920 或 960x540（草稿）/ 540x960（竖屏草稿）")
     ap.add_argument("--fps", type=int, default=None, help="覆盖 fps，默认 30")
     ap.add_argument("--crf", type=int, default=18)
     ap.add_argument("--preset", default="medium")
-    ap.add_argument("--total", type=float, default=None, help="总时长（秒）；默认取音轨时长，没有音轨取镜头结尾")
+    ap.add_argument("--total", type=float, default=None,
+                    help="总时长（秒）；默认取 min(音轨时长, 镜头结尾)，没有音轨取镜头结尾。试片/无声版显式传目标时长")
     ap.add_argument("--preview-at", default=None, help="只出静帧预览：逗号分隔的秒数，如 1.0,7.5")
     ap.add_argument("--preview-dir", default=None, help="预览静帧输出目录；默认 timeline 所在目录")
     ap.add_argument("--no-subtitles", action="store_true")
@@ -627,7 +672,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     tl_path = Path(args.timeline).expanduser().resolve()
-    tl = json.loads(tl_path.read_text(encoding="utf-8"))
+    if not tl_path.exists():
+        raise SystemExit(f"timeline 文件不存在：{tl_path}")
+    try:
+        tl = json.loads(tl_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"timeline.json 不是合法 JSON：{e}")
     base = tl_path.parent
     ffmpeg = find_ffmpeg(args.ffmpeg)
 
@@ -643,15 +693,64 @@ def main(argv=None):
     W, H = parse_size(args.size) if args.size else tuple(tl.get("size", [1920, 1080]))
     fps = args.fps or int(tl.get("fps", 30))
 
-    if args.manifest and not tl.get("subtitles"):
-        tl["subtitles"] = subs_from_manifest(json.loads(Path(args.manifest).read_text(encoding="utf-8")))
+    # 字幕来源：timeline 自带 > --manifest 自动生成；都没有就报错（路径 C 无声版必须把字幕写进 timeline）
     if args.no_subtitles:
         tl["subtitles"] = []
+    elif not tl.get("subtitles"):
+        if not args.manifest:
+            raise SystemExit(
+                "timeline 没有 subtitles，也没传 --manifest：\n"
+                "  - 有旁白：加 --manifest 02-旁白/manifest.json（按语气段自动拆句）；\n"
+                "  - 路径 C 无声版：把每条字幕 {start,end,text} 直接写进 timeline.json 的 subtitles；\n"
+                "  - 确认不要字幕：加 --no-subtitles。")
+        mp = Path(args.manifest).expanduser()
+        if not mp.exists():
+            raise SystemExit(f"manifest 文件不存在：{mp}（路径 C 无声版没有 manifest，请把字幕写进 timeline.json）")
+        tl["subtitles"] = subs_from_manifest(json.loads(mp.read_text(encoding="utf-8")))
+    elif args.manifest and not Path(args.manifest).expanduser().exists():
+        print(f"提示：timeline 已有 subtitles，忽略不存在的 --manifest {args.manifest}")
+
     if args.no_chips:
         tl["chips"] = []
 
+    shots = validate_timeline(tl, base)
+    shots_end = max(float(s["end"]) for s in shots)
+
+    audio_path = None
+    audio_dur = None
+    if args.audio:
+        audio_path = Path(args.audio).expanduser()
+        if not audio_path.exists():
+            raise SystemExit(f"音轨文件不存在：{audio_path}")
+        audio_dur = audio_duration(str(audio_path), ffmpeg)
+        if not audio_dur:
+            raise SystemExit(f"读不出音轨时长（文件损坏或不是音频）：{audio_path}")
+
+    if args.total is not None:
+        total = float(args.total)
+        if total <= 0:
+            raise SystemExit("--total 必须大于 0")
+        if total > shots_end + 0.05:
+            raise SystemExit(f"--total {total:.2f}s 超过镜头结尾 {shots_end:.2f}s：镜头没盖满全片，请补镜头或改 --total")
+    elif audio_dur is not None:
+        total = min(audio_dur, shots_end)
+        if shots_end < audio_dur - 0.05:
+            print(f"提示：镜头只到 {shots_end:.2f}s，音轨 {audio_dur:.2f}s → 按镜头结尾输出 {total:.2f}s"
+                  f"（试片/截断；整片请让镜头盖满音轨，或用 --total 明确指定）")
+        elif audio_dur < shots_end - 0.05:
+            print(f"提示：音轨 {audio_dur:.2f}s 短于镜头结尾 {shots_end:.2f}s → 按音轨时长输出 {total:.2f}s")
+    else:
+        total = shots_end
+    if audio_dur is not None and audio_dur < total - 0.05:
+        raise SystemExit(f"音轨只有 {audio_dur:.2f}s，短于总时长 {total:.2f}s：片尾会静音，请缩短 --total 或换更长的音轨")
+    if audio_dur is not None and audio_dur > total + 0.05:
+        print(f"提示：音轨 {audio_dur:.2f}s 长于成片 {total:.2f}s，超出部分截断")
+
     r = Renderer(tl, base, W, H, fps, font_path, font_index, ffmpeg)
     subs = r.subs
+    late = [s for s in subs if float(s.get("end", 0)) > total + 0.05]
+    if late:
+        print(f"提示：{len(late)} 条字幕超出总时长 {total:.2f}s（最后一条到 {max(float(s['end']) for s in late):.2f}s），超出部分不会显示")
     if args.srt:
         write_srt(subs, args.srt)
         print(f"字幕：{args.srt}（{len(subs)} 条）")
@@ -671,25 +770,16 @@ def main(argv=None):
         r.close()
         return
 
-    total = args.total
-    if total is None and args.audio:
-        ad = audio_duration(args.audio, ffmpeg)
-        total = ad if ad else None
-    if total is None:
-        ends = [s["end"] for s in tl.get("shots", [])] + [s["end"] for s in subs] + \
-               [c.get("end", 0) for c in tl.get("chips", [])]
-        total = max(ends) + (0.8 if ends else 0)
-    total = float(total)
     n_frames = int(round(total * fps))
     print(f"渲染：{W}x{H} @ {fps}fps，{total:.2f}s（{n_frames} 帧）｜风格 {r.style}｜镜头 {len(r.shots)}｜字幕 {len(subs)}｜章节标 {len(r.chips)}")
 
     out = Path(args.out).expanduser()
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [ffmpeg, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-"]
-    if args.audio:
-        cmd += ["-i", str(Path(args.audio).expanduser())]
+    if audio_path is not None:
+        cmd += ["-i", str(audio_path)]
     cmd += ["-c:v", "libx264", "-preset", args.preset, "-crf", str(args.crf), "-pix_fmt", "yuv420p"]
-    if args.audio:
+    if audio_path is not None:
         cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
     cmd += ["-t", f"{total:.3f}", "-movflags", "+faststart", str(out)]
     enc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
@@ -707,7 +797,7 @@ def main(argv=None):
         r.close()
     if rc != 0:
         raise SystemExit(f"ffmpeg 编码失败（退出码 {rc}）")
-    print(f"完成：{out}")
+    print(f"完成：{out}（{total:.2f}s，{'音轨：' + str(audio_path) if audio_path else '无音轨'}）")
 
 
 if __name__ == "__main__":

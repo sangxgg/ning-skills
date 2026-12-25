@@ -5,8 +5,13 @@
     python3 scripts/assemble_human.py --dir 02-旁白/原始录音 --out-dir 02-旁白 \
         --script 01-口播/口播稿-老王式.txt --total 60
 
---dir 里的文件按文件名排序，编号 01、02… 对应口播稿的语气段（01.mp3 / 01.m4a / 01.wav 均可）。
-不带编号的文件也会按文件名排序依次编号。脚本参数与 laowang_tts.py 一致：片头 0.20 / 普通 0.28 / 结构 0.55。
+--dir 里的文件必须按 01、02… 编号（01.mp3 / 01.m4a / 01.wav / 01 第一段.m4a 均可），编号对应口播稿的语气段。
+校验（缺了会直接报错退出，不写出看似成功的成品）：
+  - 未编号文件、重复编号 → 报错；
+  - 传了 --script：录音段号必须和稿子逐段一一对应（缺段 / 多段 / 乱号都报错）；
+  - 某段录音几乎无声（< 0.15s）→ 报错；
+  - 片尾静音超过 --max-tail（默认 2.0s）或内容太长放不下 → 报错。
+脚本参数与 laowang_tts.py 一致：片头 0.20 / 普通 0.28 / 结构 0.55（结构转折段读稿子头 # struct-after）。
 输出：preview-旁白.wav、manifest.json（每段 start/end；字幕时间轴用它）。
 """
 import argparse
@@ -83,31 +88,65 @@ def main(argv=None):
     ap.add_argument("--gap", type=float, default=0.28)
     ap.add_argument("--struct-gap", type=float, default=0.55)
     ap.add_argument("--struct-after", default=None, help="结构转折段 id，逗号分隔（默认读稿子头 # struct-after，否则 02,08）")
+    ap.add_argument("--max-tail", type=float, default=2.0, help="片尾静音上限（秒）；超过视为漏段或 --total 过大，直接报错")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
     src_dir = Path(args.dir)
     if not src_dir.is_dir():
         raise SystemExit(f"录音目录不存在：{src_dir}")
-    files = []
+    files, unnamed = [], []
     for p in sorted(src_dir.iterdir()):
-        if p.suffix.lower() not in AUDIO_EXT:
+        if p.suffix.lower() not in AUDIO_EXT or not p.is_file():
             continue
-        m = re.match(r"^(\d{2})[\s._\-]+", p.name) or re.match(r"^(\d{2})\.", p.name)
-        files.append((m.group(1) if m else None, p))
-    files = [(cid, p) for cid, p in files if p.is_file()]
-    if not files:
+        m = re.match(r"^(\d{2})(?:[\s._\-]|$)", p.stem)
+        if m:
+            files.append((m.group(1), p))
+        else:
+            unnamed.append(p.name)
+    if not files and not unnamed:
         raise SystemExit(f"{src_dir} 里没有音频文件（mp3/m4a/wav…）")
-    # 编号补齐
-    resolved = []
-    for i, (cid, p) in enumerate(files, 1):
-        resolved.append((cid or f"{i:02d}", p))
+    if unnamed:
+        raise SystemExit(
+            "录音文件需要按段编号（01.mp3、02.mp3…），这些文件没有编号：\n  " + "、".join(unnamed[:10])
+            + ("…" if len(unnamed) > 10 else "") + "\n请重命名为 01、02… 对应口播稿的语气段后再跑。")
+    rec = {}
+    dups = []
+    for cid, p in files:
+        if cid in rec:
+            dups.append(cid)
+            continue
+        rec[cid] = p
+    if dups:
+        raise SystemExit(f"录音编号重复：{', '.join(sorted(set(dups)))}（每个段号只能有一个音频文件）。")
 
-    texts = {}
-    meta = {}
-    if args.script and Path(args.script).exists():
-        texts = {s["id"]: s["text"] for s in dt.parse_script(args.script)}
-        meta = dt.script_meta(Path(args.script))
+    texts, meta = {}, {}
+    if args.script:
+        sp = Path(args.script)
+        if not sp.exists():
+            raise SystemExit(f"口播稿不存在：{sp}")
+        segs = dt.parse_script(sp)
+        texts = {s["id"]: s["text"] for s in segs}
+        meta = dt.script_meta(sp)
+        script_ids = [s["id"] for s in segs]
+        missing = [i for i in script_ids if i not in rec]
+        extra = sorted(i for i in rec if i not in texts)
+        if missing or extra:
+            msg = "录音段号与口播稿对不上："
+            if missing:
+                msg += f"\n  - 缺段：{', '.join(missing)}"
+            if extra:
+                msg += f"\n  - 多出稿子没有的段号：{', '.join(extra)}"
+            raise SystemExit(msg + "\n请按 01..NN 与稿子逐段对应补齐/重命名后再跑。未写出 preview-旁白.wav。")
+        resolved = [(i, rec[i]) for i in script_ids]
+    else:
+        ids = sorted(rec)
+        expect = [f"{i:02d}" for i in range(1, len(ids) + 1)]
+        if ids != expect:
+            raise SystemExit(
+                f"录音编号不连续：现有 {', '.join(ids)}，应为 {', '.join(expect)}。\n"
+                f"请补齐缺的段，或传 --script 01-口播/口播稿-老王式.txt 让脚本按稿子核对。未写出 preview-旁白.wav。")
+        resolved = [(i, rec[i]) for i in ids]
     struct_after_raw = args.struct_after if args.struct_after is not None else meta.get("struct-after", "02,08")
     STRUCT_AFTER = {x.strip() for x in struct_after_raw.split(",") if x.strip()}
     print(f"录音：{src_dir}（{len(resolved)} 段）")
@@ -124,8 +163,10 @@ def main(argv=None):
             x = x.copy()
             x[:f] *= np.linspace(0, 1, f)
             x[-f:] *= np.linspace(1, 0, f)
-        clips.append(x)
         dur = len(x) / SR
+        if dur < 0.15:
+            raise SystemExit(f"{cid} 录音几乎无声（{dur:.2f}s）：{p.name}。请检查文件或重录这一段。未写出 preview-旁白.wav。")
+        clips.append(x)
         entries.append(dict(id=cid, text=texts.get(cid, ""), duration=round(dur, 2), bad=[]))
         print(f"{cid} {dur:.2f}s  {p.name}")
 
@@ -142,6 +183,17 @@ def main(argv=None):
         tail = TOTAL - clip_sum - LEAD - gap * n_norm - STRUCT_GAP * n_struct
     else:
         gap = GAP
+
+    gaps_total = LEAD + gap * n_norm + STRUCT_GAP * n_struct
+    if tail > args.max_tail:
+        raise SystemExit(
+            f"片尾静音会达 {tail:.2f}s（录音合计 {clip_sum:.2f}s，目标 {TOTAL:g}s，片尾上限 {args.max_tail:g}s）：\n"
+            f"  多半是漏了段，或 --total 偏大。检查 01..NN 是否齐全，或把 --total 调小。未写出 preview-旁白.wav。")
+    if tail < 0.2:
+        raise SystemExit(
+            f"录音太长：内容 {clip_sum:.2f}s + 停顿 {gaps_total:.2f}s = {clip_sum + gaps_total:.2f}s，"
+            f"目标只有 {TOTAL:g}s（片尾只剩 {tail:.2f}s）。\n"
+            f"  回口播稿删字，或把 --total 调大。未写出 preview-旁白.wav。")
 
     chunks = [np.zeros(int(LEAD * SR), dtype=np.float32)]
     t = LEAD
