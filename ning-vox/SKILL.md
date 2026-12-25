@@ -2,7 +2,7 @@
 name: ning-vox
 description: 把一篇文案或素材，和用户一步步做成 VOX 风格中文知识讲解短视频，交付本地 MP4（口播稿、配音、分镜、AI 画面、字幕、BGM、合成、封面）；支持编辑拼贴、角色概念漫画、纸艺场景动画、瑞士平面概念手绘四种风格；配音支持豆包语音合成、真人录音或无声字幕版。
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   homepage: https://github.com/sangxgg/ning-skills/tree/main/ning-vox
 disable-model-invocation: true
 argument-hint: "想做哪条 VOX 讲解视频？把文案、原文链接或素材发我；也可以直接说“开始做一条新的”。"
