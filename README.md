@@ -61,7 +61,13 @@ Ning 编写的 AI Agent 技能集，适合Codex、ClaudeCode、Pi 、Workbuddy�
 
 [查看详细说明](./ning-comic-cn/README.md)
 
-简单区分：**润色现有稿件**用 `ning-polish`；**根据素材写新稿**用 `ning-write`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`；**设计互动课程**用 `ning-teach`；**分析讨论帖**用 `ning-thread`；**漫画中文化**用 `ning-comic-cn`。
+简单区分：**润色现有稿件**用 `ning-polish`；**根据素材写新稿**用 `ning-write`；**参考范文、用新素材写稿**用 `ning-style-write`；**检查或改进 skill**用 `ning-skill-review`；**设计互动课程**用 `ning-teach`；**分析讨论帖**用 `ning-thread`；**漫画中文化**用 `ning-comic-cn`；**做 VOX 讲解短视频**用 `ning-vox`。
+
+### [ning-vox：VOX 风格中文讲解短视频](./ning-vox/SKILL.md)
+
+仅手动唤起（`disable-model-invocation: true`）。把一篇文案或素材，和助手一步步做成 60 秒左右的 VOX 风格知识讲解短视频并交付本地 MP4：口播稿（老王式）、配音（豆包语音合成 3.0「渊博小叔 3.0」/ 本人录音 / 无声）、四套风格（编辑拼贴、角色概念漫画、纸艺场景动画、瑞士平面概念手绘）、分镜、AI 画面、字幕、BGM、合成、封面。准备工作（素材、时长画幅、风格、配音账号、环境）开工前一次备好，默认在豆包云端沙箱完成，用户电脑不用装环境。
+
+> 用法提示词示例：用 ning-vox 把这篇文案做成一条 60 秒的 VOX 讲解视频，发视频号，风格你来推荐。
 
 
 
@@ -79,7 +85,7 @@ cp -R /path/to/ning-skills/ning-polish .agents/skills/
 
 把 `/path/to/ning-skills` 换成仓库在自己电脑上的位置；其他 skill 也可按需复制。其他工具的安装目录和发现方式可能不同，请查看对应工具说明。
 
-`ning-polish` 的可选检查脚本需要 Python 3；`ning-skill-review` 的自检脚本需要 Bash 和常见命令行工具；`ning-comic-cn` 需要 Python 3 + Pillow（解 CBR 需 bsdtar，PDF 需 PyMuPDF 或 pdftoppm）。这些检查不能替代人工核对内容。
+`ning-polish` 的可选检查脚本需要 Python 3；`ning-skill-review` 的自检脚本需要 Bash 和常见命令行工具；`ning-comic-cn` 需要 Python 3 + Pillow（解 CBR 需 bsdtar，PDF 需 PyMuPDF 或 pdftoppm）；`ning-vox` 需要 Python 3 + Pillow + numpy + ffmpeg + 中文字体（语音合成另需火山引擎豆包语音 API Key，或改用真人录音 / 无声字幕版）。这些检查不能替代人工核对内容。
 
 
 
