@@ -121,7 +121,7 @@ winget install ffmpeg             # 或 choco install ffmpeg
 
 - 开工时先向用户说明：观感更接近默片/信息图视频，信息密度低，完播率通常不如有口播；并问清「只带字幕 + BGM」还是「纯无声」。
 - **不需要** `preview-旁白.wav`、`manifest.json`、`旁白定稿.wav`；跳过试听（确认点 ②），字幕节奏在试片（确认点 ④）一起看。
-- 试片阶段不加 BGM：`timeline-trial.json` 只写前 1–2 镜和字幕，`build_video.py --timeline 03-画面/timeline-trial.json --total 15 --out 05-成片/试片-15s.mp4`（不传 `--audio`、不传 `--manifest`）；BGM 到合成正式片时再加。
+- 试片阶段不加 BGM：`timeline-trial.json` 只写前 1–2 镜和字幕，`--total` 填最后一镜的 `end`（T，按实际镜头算，别照抄 15）：`build_video.py --timeline 03-画面/timeline-trial.json --total $T --out 05-成片/试片-${T}s.mp4`（不传 `--audio`、不传 `--manifest`）；BGM 到合成正式片时再加。
 - 字幕直接写进 `timeline.json`（和 `timeline-trial.json`）的 `subtitles`：按 5.0 字/秒（每条至少 1.8 秒）排 `start`/`end`，句间留 0.1–0.2 秒；总时长按目标（如 60 秒）固定，不按字幕末尾算。
 - 合成命令（必须显式 `--total`；shots 要排到该时长）：
 

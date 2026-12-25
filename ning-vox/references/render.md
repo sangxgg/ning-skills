@@ -17,7 +17,7 @@
 ## 2. 路线 A：定妆图 → 每镜无字底图
 
 1. **定妆图**（1 张，确认点 ④）：用 `image_gen` 按 `styles.md` 对应风格的风格块生成，锁定配色/材质/光照/主角；存 `03-画面/定妆图.png`。走 B 时它也是每镜的参考图（`image_edit` 或参考图生成）。
-2. **先做前 1–2 镜 → 15 秒试片**（确认点 ④，见 SKILL 第 4 步）：只出前 1–2 镜的无字底图，渲染带字幕和旁白的 15 秒试片；逐步确认时等用户认可风格、节奏、字幕观感（确认点 ④），一次授权时试片发出即继续；之后批量出其余镜头（确认点 ⑤）。
+2. **先做前 1–2 镜 → 试片**（确认点 ④，见 SKILL 第 4 步）：只出前 1–2 镜的无字底图，渲染带字幕和旁白的试片（十来秒，时长 T = 最后一镜的 end）；逐步确认时等用户认可风格、节奏、字幕观感（确认点 ④），一次授权时试片发出即继续；之后批量出其余镜头（确认点 ⑤）。
 3. **每镜底图**（确认点 ⑤）：按风格块 + 分镜的画面主体与关系生成；每镜 2–3 张候选，选最干净的一张；定稿存 `03-画面/镜01.png`（16:9 用 1920×1080，9:16 用 1080×1920；生成出来比例不对就让工具裁切或重出）。
 4. **底图留白**：
    - 底部 12–15% 留给字幕条，不要放关键主体；
@@ -99,16 +99,17 @@
 python3 scripts/build_video.py --timeline 03-画面/timeline.json --manifest 02-旁白/manifest.json \
   --audio 02-旁白/带BGM.wav --out 05-成片/成片.mp4 --srt 05-成片/字幕.srt
 
-# 15 秒试片：timeline-trial.json 只放前 1–2 镜，end 合计 = 试片时长；必须显式 --total
+# 试片：timeline-trial.json 只放前 1–2 镜；T = 最后一镜的 end（两镜各 6 秒就是 12，8.5+8.5 就是 17）；必须显式 --total $T
+T=17   # 照实填，别照抄 15（写大了会报「--total 超过镜头结尾」）
 python3 scripts/build_video.py --timeline 03-画面/timeline-trial.json --manifest 02-旁白/manifest.json \
-  --audio 02-旁白/旁白定稿.wav --total 15 --out 05-成片/试片-15s.mp4
+  --audio 02-旁白/旁白定稿.wav --total $T --out 05-成片/试片-${T}s.mp4
 # 竖屏试片草稿：--size 540x960（保持 9:16）；横屏草稿 960x540；不加就用 timeline 的 size
 python3 scripts/build_video.py --timeline 03-画面/timeline-trial.json --manifest 02-旁白/manifest.json \
-  --audio 02-旁白/旁白定稿.wav --total 15 --size 540x960 --out 05-成片/试片-15s.mp4
+  --audio 02-旁白/旁白定稿.wav --total $T --size 540x960 --out 05-成片/试片-${T}s.mp4
 
-# 路径 C 的 15 秒试片（无旁白、不加 BGM）：字幕写在 timeline-trial.json 里，不传 --audio、不传 --manifest
+# 路径 C 的试片（无旁白、不加 BGM）：字幕写在 timeline-trial.json 里，不传 --audio、不传 --manifest
 python3 scripts/build_video.py --timeline 03-画面/timeline-trial.json \
-  --total 15 --out 05-成片/试片-15s.mp4
+  --total $T --out 05-成片/试片-${T}s.mp4
 
 # 路径 C（无声字幕版）：没有 manifest，字幕必须直接写进 timeline 的 subtitles；显式 --total
 python3 scripts/build_video.py --timeline 03-画面/timeline.json --audio 04-配乐/bgm.m4a \
@@ -139,7 +140,7 @@ python3 scripts/build_video.py --timeline 03-画面/timeline.json --manifest 02-
 | 音轨 | `--audio` 文件不存在或读不出时长 | 检查路径与文件 |
 | 总时长 | `--total` 超过镜头结尾；或音轨比总时长短（片尾会静音）；音轨比成片长会截断并提示 | 补镜头 / 改 `--total` / 换音轨 |
 
-时长取法：传 `--total` 就按它；不传时取 **min(音轨时长, 镜头结尾)**；没有音轨取镜头结尾（不会自动加尾巴）。所以试片（镜头只到 15s、音轨 60s）不传 `--total` 也只出 15s，但规范写法仍要显式传 `--total 15`；路径 C 一律显式 `--total`。`--total` 超过镜头结尾会报错（镜头没盖满），不自动补齐。
+时长取法：传 `--total` 就按它；不传时取 **min(音轨时长, 镜头结尾)**；没有音轨取镜头结尾（不会自动加尾巴）。所以试片（镜头只到 T、音轨 60s）不传 `--total` 也只出 T，但规范写法仍要显式传 `--total $T`（T = 最后一镜的 end，不是写死的 15）；路径 C 一律显式 `--total`。`--total` 超过镜头结尾会报错（镜头没盖满），不自动补齐。
 
 输出：H.264（yuv420p）+ AAC 192k 48kHz（无音轨时只有视频流）、`+faststart`、30fps；日志会打印帧进度、实际总时长与音轨情况。`--srt` 导出的字幕按成片时长裁切：`start` 不早于成片结尾的条丢弃，`end` 超过成片结尾的截断到成片结尾。ffmpeg 查找顺序：`--ffmpeg` → `NING_VOX_FFMPEG` / `FFMPEG` → PATH → 常见路径（含 macOS bilibili 自带）。
 
@@ -165,5 +166,5 @@ python3 scripts/build_video.py --timeline 03-画面/timeline.json --manifest 02-
 ## 8. 帧检查与试片
 
 - 每次改完 timeline，先 `--preview-at` 抽查首镜、中段、末镜各 1 帧：字幕有没有压主体、有没有出框、文字牌坐标对不对、章节标编号对不对。
-- 试片用前 1–2 镜（约 15 秒）：`timeline-trial.json` 的 shots 只到试片结尾（如 `end: 15.0`），命令**显式带 `--total 15`**。竖屏试片草稿用 `--size 540x960`（保持 9:16；或直接用 timeline 的 1080×1920），不要用横屏尺寸预览竖屏。**试片一律不加 BGM**（配乐到第 6 步合成正式片时才生成并加入）：路径 A/B 传 `--audio 02-旁白/旁白定稿.wav`；路径 C 把字幕写进 `timeline-trial.json`，不传 `--audio`、不传 `--manifest`，出的是纯无声试片。
+- 试片用前 1–2 镜（十来秒）：`timeline-trial.json` 的 shots 从 0 连续排到最后一镜，**T = 最后一镜的 `end`**（如两镜 0–8.5、8.5–17 则 T=17），命令**显式带 `--total $T`**，文件名和给用户的秒数也用同一个 T；照抄 15 而镜头只到 12 会被校验拒绝。竖屏试片草稿用 `--size 540x960`（保持 9:16；或直接用 timeline 的 1080×1920），不要用横屏尺寸预览竖屏。**试片一律不加 BGM**（配乐到第 6 步合成正式片时才生成并加入）：路径 A/B 传 `--audio 02-旁白/旁白定稿.wav`；路径 C 把字幕写进 `timeline-trial.json`，不传 `--audio`、不传 `--manifest`，出的是纯无声试片。
 - 定妆图和试片放同一条消息发给用户（确认点 ④；一次授权照常发、不等）；逐步确认时通过后再批量出其余镜头（确认点 ⑤，一次授权同样不等），再渲染整片。整片渲染 60 秒 1080p 约 15–40 秒（视机器）。

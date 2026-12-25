@@ -76,12 +76,13 @@ ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_
 | 预览帧正常、成片不对 | timeline 镜头时间有缝或重叠 | shots 首尾必须相接盖满全片；最后 `end` ≥ 音轨时长 |
 | clip 镜头卡住或黑帧 | clip 比镜头短 | 脚本会循环补足；多出来截断。**解码失败**在渲染前就会被拦下并报出镜号（`镜N clip 无法解码`），重新导出该镜即可，不会补黑帧 |
 | `镜N 图片无法打开/已损坏` | 图片文件损坏或不是图片 | 重新导出/换掉该镜图片，再跑 |
+| `镜N clip 无法解码（没有可用的视频画面）` | clip 只有音轨没有视频（纯 AAC 的 MP4）、或已损坏 | 重新导出带视频流的 clip；静帧/动效路线可改走路线 A |
 | `timeline 校验不通过：镜间隙…` | shots 有空隙/重叠、首镜不在 0、文件不存在 | 按报错列表修 `shots`：从 0 开始、`end` = 下一镜 `start`、补全最后到总时长。常见原因：把旁白段落的 start/end 直接抄进了 shots（段间有 0.28s 停顿、片头有 0.20s 留白）——镜头要连续、字幕才用旁白时间，见 render.md「两套时间」 |
 | `timeline 没有 subtitles，也没传 --manifest` | 字幕没写、也没给 manifest | 有旁白加 `--manifest 02-旁白/manifest.json`；路径 C 把 `subtitles` 写进 timeline；真不要字幕加 `--no-subtitles` |
 | `manifest 文件不存在` | 路径 C 误传了 `--manifest` | 路径 C 没有 manifest，把字幕写进 timeline |
 | `--total 超过镜头结尾` | 镜头没排到目标时长 | 把最后一镜 `end` 延到目标时长，或改 `--total` |
 | `音轨只有 X 秒，短于总时长` | 音轨比成片短，片尾会静音 | 缩短 `--total` 或换完整音轨（不要留静音尾巴） |
-| 试片时长不对（成了整片长度） | 试片没传 `--total` 或 shots 没只放到试片结尾 | shots 的 `end` 合计 = 试片秒数，并显式传 `--total 15` |
+| 试片时长不对（成了整片长度） | 试片没传 `--total` 或 shots 没只放到试片结尾 | shots 的 `end` 合计 = 最后一镜的 `end`（T），并显式传 `--total $T`（照实填，别照抄 15） |
 | `片尾静音会达 X 秒`（laowang / assemble_human） | 旁白/录音合计远短于 `--total`：漏段或目标偏大 | 检查稿子和录音段号是否齐全；或把 `--total` 改成和目标一致；不要绕过 |
 | `旁白太长：内容 X s 超出目标` | 稿子字数超了或 `--total` 太小 | 回口播稿删字（不提 speed）或加大 `--total` 并同步目标时长 |
 | `录音段号与口播稿对不上：缺 02…` | 漏录 / 命名错 / 多文件 | 按 `01..NN` 对齐稿子补录或重命名；未编号、重复编号也会单独报错 |

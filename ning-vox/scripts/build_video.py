@@ -5,7 +5,7 @@
     python3 scripts/build_video.py --timeline 03-画面/timeline.json --audio 02-旁白/带BGM.wav \
         --out 05-成片/成片.mp4 --srt 05-成片/字幕.srt
     python3 scripts/build_video.py --timeline 03-画面/timeline-trial.json --audio 02-旁白/旁白定稿.wav \
-        --total 15 --out 05-成片/试片-15s.mp4                 # 试片：显式 --total，镜头只放前几镜
+        --total 17 --out 05-成片/试片-17s.mp4                 # 试片：--total = 最后一镜的 end，镜头只放前几镜
     python3 scripts/build_video.py --timeline 03-画面/timeline.json --audio 04-配乐/bgm.m4a \
         --total 60 --out 05-成片/成片.mp4 --srt 05-成片/字幕.srt  # 路径 C：无旁白，有 BGM
     python3 scripts/build_video.py --timeline 03-画面/timeline.json --total 60 \
@@ -13,7 +13,9 @@
     python3 scripts/build_video.py --timeline 03-画面/timeline.json --manifest 02-旁白/manifest.json --preview-at 1.0,7.5
 
 规则：
-- shots 必须从 0 开始、首尾相接、文件存在且能解码（图片打不开 / clip 解码失败会指出镜号并退出，不补黑帧）。
+- shots 必须从 0 开始、首尾相接、文件存在且能解码：图片打不开、clip 解码不出视频帧（含只有音轨的 MP4）都会指出镜号并退出，不补黑帧。
+- clip 不足镜头时长会循环播放；静帧预览（--preview-at）对 clip 走同样的循环取帧，短 clip 不会出黑图。
+- 渲染中途读不到帧（clip 损坏等）按镜号报错并删掉半截输出，不留看似成功的成片。
 - 导出 --srt 时按成片时长裁切：超出总时长的字幕条丢弃，跨尾的截断到成片结尾。
 - 字幕来源：timeline 的 subtitles → --manifest 自动生成 → 都没有就报错（路径 C 必须把字幕写进 timeline；不要字幕加 --no-subtitles）。
 - 总时长：--total 优先；否则 min(音轨时长, 镜头结尾)；无音轨时 = 镜头结尾（不再自动加尾巴）。--total 超过镜头结尾或长于音轨都会报错。
@@ -297,6 +299,18 @@ class Renderer:
         box = (mx - vis_w / 2, my - vis_h / 2, mx + vis_w / 2, my + vis_h / 2)
         return img.crop(tuple(int(round(v)) for v in box)).resize((self.W, self.H), Image.Resampling.BILINEAR)
 
+    @staticmethod
+    def _read_exact(stream, n):
+        """从管道读满 n 字节；提前 EOF 返回 None，不拿黑帧凑数。"""
+        chunks, got = [], 0
+        while got < n:
+            b = stream.read(n - got)
+            if not b:
+                return None
+            chunks.append(b)
+            got += len(b)
+        return b"".join(chunks)
+
     def _clip_frame(self, idx, shot, t, single=False):
         rel_t = max(0.0, t - shot["start"])
         dur = shot["end"] - shot["start"]
@@ -304,11 +318,15 @@ class Renderer:
         vf = f"scale={self.W}:{self.H}:force_original_aspect_ratio=increase,crop={self.W}:{self.H},fps={self.fps}"
         nbytes = self.W * self.H * 3
         if single:
-            cmd = [self.ff, "-v", "error", "-ss", f"{rel_t:.3f}", "-i", clip, "-vf", vf,
-                   "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
-            out = subprocess.run(cmd, capture_output=True).stdout
+            # 预览走和正式渲染一样的循环取帧：短 clip 在 rel_t 超过自身时长时循环回开头，不会给黑图
+            cmd = [self.ff, "-v", "error", "-stream_loop", "-1", "-i", clip, "-an", "-vf", vf,
+                   "-ss", f"{rel_t:.3f}", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+            r = subprocess.run(cmd, capture_output=True)
+            out = r.stdout or b""
             if len(out) < nbytes:
-                out = out + b"\x00" * (nbytes - len(out))
+                err = (r.stderr or b"").decode("utf-8", "replace").strip()
+                first = err.splitlines()[0] if err else f"只解出 {len(out)} 字节"
+                raise SystemExit(f"镜{idx + 1}（clip）在 {t:.2f}s 读不到画面：{clip}（{first}）")
             return Image.frombytes("RGB", (self.W, self.H), out[:nbytes])
         proc = self.clip_procs.get(idx)
         if proc is None:
@@ -317,10 +335,12 @@ class Renderer:
                    "-vf", vf, "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             self.clip_procs[idx] = proc
-        buf = proc.stdout.read(nbytes)
-        if len(buf) < nbytes:
-            buf = buf + b"\x00" * (nbytes - len(buf))
-        return Image.frombytes("RGB", (self.W, self.H), buf[:nbytes])
+        buf = self._read_exact(proc.stdout, nbytes)
+        if buf is None:
+            raise SystemExit(
+                f"镜{idx + 1}（clip）在 {t:.2f}s 解码中断，读不到画面：{clip}\n"
+                f"  多半是这个 clip 只有音频没有视频、或已损坏。请重新导出该镜；不会写出成片。")
+        return Image.frombytes("RGB", (self.W, self.H), buf)
 
     def _close_other_clips(self, keep):
         for k in list(self.clip_procs):
@@ -642,13 +662,15 @@ def validate_timeline(tl, base, ffmpeg=None):
             except Exception as e:  # noqa: BLE001
                 problems.append(f"镜{i} 图片无法打开/已损坏：{p}（{type(e).__name__}: {e}）")
         elif ffmpeg:
+            # 必须真的解出一帧视频画面：只有音轨的 MP4、坏 MP4 都会在这里被拦下
             try:
-                r = subprocess.run([ffmpeg, "-v", "error", "-i", str(p), "-frames:v", "1", "-f", "null", "-"],
-                                   capture_output=True, text=True, timeout=120)
-                err = (r.stderr or "").strip()
-                if r.returncode != 0 or err:
-                    first = err.splitlines()[0] if err else f"退出码 {r.returncode}"
-                    problems.append(f"镜{i} clip 无法解码：{p}（{first}）")
+                r = subprocess.run([ffmpeg, "-v", "error", "-i", str(p), "-map", "0:v:0", "-an",
+                                    "-frames:v", "1", "-vf", "scale=64:36", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                                   capture_output=True, timeout=120)
+                err = (r.stderr or b"").decode("utf-8", "replace").strip()
+                if r.returncode != 0 or len(r.stdout or b"") < 64 * 36 * 3:
+                    first = err.splitlines()[0] if err else f"退出码 {r.returncode}，没解出视频帧"
+                    problems.append(f"镜{i} clip 无法解码（没有可用的视频画面）：{p}（{first}）")
             except Exception as e:  # noqa: BLE001
                 problems.append(f"镜{i} clip 解码检查失败：{p}（{type(e).__name__}: {e}）")
     if abs(float(shots[0]["start"])) > 0.05:
@@ -810,6 +832,7 @@ def main(argv=None):
     cmd += ["-t", f"{total:.3f}", "-movflags", "+faststart", str(out)]
     enc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
+    failed = False
     try:
         for i in range(n_frames):
             t = i / fps
@@ -817,10 +840,19 @@ def main(argv=None):
             enc.stdin.write(im.tobytes())
             if i % max(1, fps * 10) == 0:
                 print(f"  {t:5.1f}s / {total:.1f}s", flush=True)
+    except BaseException:
+        failed = True
+        raise
     finally:
         enc.stdin.close()
         rc = enc.wait()
         r.close()
+        if failed or rc != 0:
+            # 中途失败不留半截成片，避免被当成成品交付
+            try:
+                out.unlink()
+            except OSError:
+                pass
     if rc != 0:
         raise SystemExit(f"ffmpeg 编码失败（退出码 {rc}）")
     print(f"完成：{out}（{total:.2f}s，{'音轨：' + str(audio_path) if audio_path else '无音轨'}）")
