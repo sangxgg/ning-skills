@@ -1,0 +1,13 @@
+{
+  "name": "ning",
+  "owner": { "name": "lee" },
+  "description": "本地插件市场：ning-skills",
+  "plugins": [
+    {
+      "name": "ning-skills",
+      "source": ".",
+      "description": "Ning 的写作与发布工具集",
+      "category": "writing"
+    }
+  ]
+}
