@@ -30,9 +30,11 @@ timeline.json 字段（路径相对 timeline.json 所在目录）：
   "subtitles": [{"start": 0.2, "end": 3.0, "text": "我们大多数人怎么用 AI？", "highlight": ["AI"]}],
   "chips": [{"start": 7.5, "end": 14.2, "num": "1", "label": "交代任务"}],
   "labels": [{"start": 1.0, "end": 6.5, "text": "只问一句", "x": 0.5, "y": 0.28, "size": 64,
-              "color": "#c63426", "bg": "paper"}]
+              "color": "#c63426", "bg": "paper", "angle": 0}]
 }
 motion: static | zoom_in | zoom_out | pan_lr | pan_rl | zoom_in_pan；clip 忽略 motion（不足时长循环）。
+labels 的 angle：旋转角度（度，正数 = 逆时针 / 左低右高，负数 = 顺时针 / 左高右低），
+底图纸面是斜的就填成和纸面平行（同一张纸上的标签用同一个角度）；不写或 0 = 水平。
 
 有旁白时字幕也可以不写：传 --manifest 02-旁白/manifest.json，自动按语气段拆句并按字数分配时间；
 无旁白（路径 C）没有 manifest，必须把 subtitles 写进 timeline.json。
@@ -451,8 +453,9 @@ class Renderer:
 
     def label_sprite(self, label):
         highlights = label.get("highlight") or []
+        angle = float(label.get("angle", 0) or 0)
         key = ("label", label.get("text", ""), tuple(highlights), label.get("bg", "paper"),
-               label.get("color", ""), round(float(label.get("size", 56)) * self.u))
+               label.get("color", ""), round(float(label.get("size", 56)) * self.u), round(angle, 1))
         if key in self.sprite_cache:
             return self.sprite_cache[key]
         u = self.u
@@ -487,6 +490,10 @@ class Renderer:
             halo_dark.putalpha(halo.split()[3])
             spr.alpha_composite(halo_dark, (pad, pad))
             spr.alpha_composite(block, (pad, pad))
+        if angle:
+            # 让标签跟倾斜的纸面/底图平行：angle>0 逆时针（左低右高），<0 顺时针（左高右低）
+            spr = spr.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+            pad = pad + int(4 * u)
         self.sprite_cache[key] = (spr, pad)
         return spr, pad
 
