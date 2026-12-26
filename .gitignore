@@ -1,12 +1,4 @@
-# 默认忽略根目录的全部内容：只 git 管理 ning-** 命名的 skill 与仓库自身文件。
-/*
-!/.gitignore
-!/README.md
-!/LICENSE
-!/ning-*/
-
-# 不共享个人日志、系统文件和运行缓存。
-/ning-*/references/cases.md
-**/.DS_Store
-**/__pycache__/
-**/*.py[cod]
+.DS_Store
+__pycache__/
+*.pyc
+._*
