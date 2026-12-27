@@ -15,6 +15,8 @@
 停顿：片头 --lead 0.20s，普通段间 --gap 0.28s，结构转折 --struct-gap 0.55s，片尾补足（0.35–1.8s）。
       片尾静音仍超过 --max-tail（默认 2.0s）或内容超长放不下 → 直接报错退出，不写出一份看似成功的坏成品。
 某段无标点处静音 > 0.22s（如 "AI" 被劈成 A…I）判废重合成，最多 --takes 次。
+剪裁：按音频真实包络（RMS > -45dB）找说话起止，首尾各留 0.04/0.06s 余量再淡入淡出；
+      alignment 的字级时间只用于停顿诊断，绝不用于裁切（它的 endTime 常比实际尾音早，会切掉最后一个字）。
 依赖：同目录 doubao_tts.py、numpy；音频解码优先 afconvert（macOS），否则 ffmpeg。
 """
 import argparse
@@ -76,6 +78,30 @@ def check(aligns, text):
         if not any(ch in PUNCH for ch in text[idx[k][1]:idx[k + 1][0]]):
             bad.append(f"{w[k]['word']}→{w[k + 1]['word']} {g:.2f}s")
     return bad
+
+
+def speech_bounds(x, sr=SR, thresh_db=-45.0, frame=0.02, hop=0.01, pad_head=0.04, pad_tail=0.06):
+    """按音频包络（RMS）找真实说话起止，供裁剪切点使用。
+
+    不能用 ASR 对齐的字级时间戳裁切：对齐的 endTime 只到字头/主元音附近，常比实际尾音早
+    0.1–0.3 秒；按它 +0.03s 切会把最后一个字的收音剪掉（听感是“刚出声就切走”）。
+    """
+    if len(x) == 0:
+        return 0, 0
+    fr, hp = int(frame * sr), int(hop * sr)
+    if len(x) < fr:
+        return 0, len(x)
+    csum = np.concatenate([[0.0], np.cumsum(x.astype(np.float64) ** 2)])
+    starts = np.arange(0, len(x) - fr + 1, hp)
+    rms = np.sqrt((csum[starts + fr] - csum[starts]) / fr + 1e-12)
+    idx = np.where(20 * np.log10(rms) > thresh_db)[0]
+    if len(idx) == 0:
+        return 0, len(x)
+    start = idx[0] * hp / sr
+    end = (idx[-1] * hp + fr) / sr
+    a = max(0, int((start - pad_head) * sr))
+    b = min(len(x), int((end + pad_tail) * sr))
+    return a, b
 
 
 def decode(path):
@@ -210,19 +236,17 @@ def main(argv=None):
         entries.append(dict(id=cid, text=text, duration=round(dur, 2), bad=bad))
 
     # 解码 + 裁剪 + 拼接
+    # 裁切按真实包络（speech_bounds），不用 alignment 的字尾时间：alignment 只用于 check() 的停顿诊断。
     clips = []
     for e in entries:
         x = decode(out_dir / f"{e['id']}.mp3")
-        w = flat(json.loads((out_dir / f"{e['id']}.alignment.json").read_text()))
-        if w:
-            a = max(0, int((w[0]["startTime"] - 0.03) * SR))
-            b = min(len(x), int((w[-1]["endTime"] + 0.03) * SR))
-        else:
-            a, b = 0, len(x)
+        a, b = speech_bounds(x)
         c = x[a:b].copy()
-        f = int(0.005 * SR)
-        c[:f] *= np.linspace(0, 1, f)
-        c[-f:] *= np.linspace(1, 0, f)
+        fin, fout = min(int(0.008 * SR), len(c)), min(int(0.025 * SR), len(c))
+        if fin:
+            c[:fin] *= np.linspace(0, 1, fin)
+        if fout:
+            c[-fout:] *= np.linspace(1, 0, fout)
         clips.append(c)
 
     TOTAL, LEAD, GAP, STRUCT_GAP = args.total, args.lead, args.gap, args.struct_gap
