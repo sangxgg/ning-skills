@@ -1,7 +1,7 @@
 {
   "name": "ning-skills",
   "displayName": "Ning Skills",
-  "version": "1.0.0",
+  "version": "1.0.45",
   "description": "Ning 的写作与发布工具集",
   "skills": [
     "./ning-polish",
