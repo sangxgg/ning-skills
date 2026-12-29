@@ -4,7 +4,7 @@
 用法：
     python3 scripts/mix_bgm.py 02-旁白/旁白定稿.wav 04-配乐/bgm.m4a 02-旁白/带BGM.wav
     python3 scripts/mix_bgm.py 旁白.wav bgm.m4a 输出.wav 18 3.5     # BGM 比人声低 18 dB、duck 3.5 dB
-    python3 scripts/mix_bgm.py 旁白.wav bgm.m4a 输出.wav 20 4       # 更安静的风格（纸艺等）
+    python3 scripts/mix_bgm.py 旁白.wav bgm.m4a 输出.wav 20 4       # 更安静的风格（折纸等）
 
 默认：BGM 比人声活动 RMS 低 18 dB，有人声时再压 3.5 dB，片头淡入 0.6s、片尾淡出 1.2s。
 输出固定 24kHz 单声道 wav；BGM 不够长会循环铺满。只依赖 numpy。

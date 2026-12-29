@@ -22,7 +22,7 @@
 
 timeline.json 字段（路径相对 timeline.json 所在目录）：
 {
-  "size": [1920, 1080], "fps": 30, "style": "collage",   // collage | paper | comic | swiss | plain
+  "size": [1920, 1080], "fps": 30, "style": "vox",       // vox | origami | excalidraw | plain（兼容旧写法 collage | paper | swiss）
   "shots": [
     {"start": 0.0, "end": 7.5, "image": "镜01.png", "motion": "zoom_in", "zoom": 0.06},
     {"start": 7.5, "end": 14.2, "clip": "镜头02.mp4"}
@@ -61,8 +61,15 @@ CREAM = (246, 239, 224)
 RED = (198, 52, 38)
 PAPER_ORANGE = (217, 138, 43)
 HIGHLIGHT = {
-    "collage": "#c63426", "paper": "#d98a2b", "comic": "#e07a1f", "swiss": "#e07a1f", "plain": "#ffd166",
+    "vox": "#c63426", "origami": "#d98a2b", "excalidraw": "#e07a1f", "plain": "#ffd166",
 }
+# 画风名（旧时间线里的写法自动映射到新名字：编辑拼贴→vox、纸艺→origami、瑞士手绘→excalidraw）
+STYLE_ALIASES = {"collage": "vox", "paper": "origami", "swiss": "excalidraw", "comic": "plain"}
+
+
+def norm_style(s):
+    s = (s or "plain").strip().lower()
+    return STYLE_ALIASES.get(s, s)
 SANS_CANDIDATES = [
     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc", 2),
@@ -242,7 +249,7 @@ class Renderer:
         self.ff = ffmpeg
         self.u = min(W, H) / 1080.0
         self.font_path, self.font_index = font_path, font_index
-        self.style = tl.get("style", "plain")
+        self.style = norm_style(tl.get("style", "plain"))
         self.hl_color = hex_rgb(tl.get("highlight_color") or HIGHLIGHT.get(self.style, HIGHLIGHT["plain"]))
         self.shots = sorted(tl.get("shots", []), key=lambda s: s["start"])
         self.images = {}
@@ -394,7 +401,7 @@ class Renderer:
         max_w = self.W * (0.74 if self.W > self.H else 0.82) - 2 * padx
         lines = wrap_lines(text, font, max_w)
         gap = 10 * u
-        paper_style = self.style in ("collage", "paper")
+        paper_style = self.style in ("vox", "origami")
         ink = INK if paper_style else (250, 248, 242)
         block = rich_block(lines, font, ink, self.hl_color, highlights or [], gap)
         if paper_style:
@@ -415,7 +422,7 @@ class Renderer:
             return self.sprite_cache[key]
         u = self.u
         num, label = str(chip.get("num", "") or ""), str(chip.get("label", "") or "")
-        if self.style in ("collage", "paper"):
+        if self.style in ("vox", "origami"):
             side = int(86 * u)
             nf = self.font(54 * u)
             lf = self.font(38 * u)
