@@ -23,6 +23,7 @@
 timeline.json 字段（路径相对 timeline.json 所在目录）：
 {
   "size": [1920, 1080], "fps": 30, "style": "vox",       // vox | origami | excalidraw | plain（兼容旧写法 collage | paper | swiss）
+  "step_fps": 0,                                          // 可选：镜头运动按 N fps 步进（如 12 = 定格顿挫感；0/不写 = 每帧连续）
   "shots": [
     {"start": 0.0, "end": 7.5, "image": "镜01.png", "motion": "zoom_in", "zoom": 0.06},
     {"start": 7.5, "end": 14.2, "clip": "镜头02.mp4"}
@@ -32,6 +33,8 @@ timeline.json 字段（路径相对 timeline.json 所在目录）：
   "labels": [{"start": 1.0, "end": 6.5, "text": "只问一句", "x": 0.5, "y": 0.28, "size": 64,
               "color": "#c63426", "bg": "paper", "angle": 0}]
 }
+labels 的 bg：paper（米白撕纸）/ box（深色圆角块）/ marker（荧光笔色带，默认 Vox 黄 #ffe066，可用 "marker_color" 换色，
+  如朱红 #c63426）/ none（描边字）。
 motion: static | zoom_in | zoom_out | pan_lr | pan_rl | zoom_in_pan；clip 忽略 motion（不足时长循环）。
 labels 的 angle：旋转角度（度，正数 = 逆时针 / 左低右高，负数 = 顺时针 / 左高右低），
 底图纸面是斜的就填成和纸面平行（同一张纸上的标签用同一个角度）；不写或 0 = 水平。
@@ -250,6 +253,7 @@ class Renderer:
         self.u = min(W, H) / 1080.0
         self.font_path, self.font_index = font_path, font_index
         self.style = norm_style(tl.get("style", "plain"))
+        self.step_fps = float(tl.get("step_fps", 0) or 0)   # 镜头运动步进帧率（12 = 定格顿挫感；0 = 连续）
         self.hl_color = hex_rgb(tl.get("highlight_color") or HIGHLIGHT.get(self.style, HIGHLIGHT["plain"]))
         self.shots = sorted(tl.get("shots", []), key=lambda s: s["start"])
         self.images = {}
@@ -296,7 +300,7 @@ class Renderer:
             z, cx = 1 + zoom, 1 - 2 * p
         elif motion == "zoom_in_pan":
             z, cx = 1 + zoom * p, -0.5 + p
-        vis_w = w / (scale * z)
+        vis_w = self.W / (scale * z)   # 画布宽 /(缩放比×镜头推近倍数) = 原图里要截的区域宽（原写法 w/(scale*z) 在成图比画布大时永远不推近）
         vis_h = vis_w * self.H / self.W
         if vis_h > h:
             vis_h = h
@@ -376,7 +380,11 @@ class Renderer:
         if not single:
             self._close_other_clips(None)
         dur = max(1e-6, s["end"] - s["start"])
-        p = clamp((t - s["start"]) / dur)
+        tt = t - s["start"]
+        if self.step_fps > 0:
+            # 动作按 step_fps 步进（如 12fps 放在 30fps 时间线上）：每 1/step_fps 秒才动一格，保留手作顿挫感
+            tt = math.floor(tt * self.step_fps + 1e-6) / self.step_fps
+        p = clamp(tt / dur)
         return self._crop_motion(img, p, s.get("motion", "zoom_in"), float(s.get("zoom", 0.06)))
 
     # ---- 覆盖层 ----
@@ -462,7 +470,8 @@ class Renderer:
         highlights = label.get("highlight") or []
         angle = float(label.get("angle", 0) or 0)
         key = ("label", label.get("text", ""), tuple(highlights), label.get("bg", "paper"),
-               label.get("color", ""), round(float(label.get("size", 56)) * self.u), round(angle, 1))
+               label.get("color", ""), label.get("marker_color", ""),
+               round(float(label.get("size", 56)) * self.u), round(angle, 1))
         if key in self.sprite_cache:
             return self.sprite_cache[key]
         u = self.u
@@ -488,6 +497,18 @@ class Renderer:
                 spr.alpha_composite(block2, (padx, pady))
             else:
                 spr.alpha_composite(block, (padx, pady))
+            pad = 0
+        elif bg == "marker":
+            # 荧光笔色带：半透明色块垫在字下，两端斜切、上下略超出文字，像用荧光笔划了一道
+            padx, pady = int(20 * u), int(9 * u)
+            mcol = hex_rgb(label.get("marker_color", "#ffe066"))
+            w_, h_ = block.width + 2 * padx, block.height + 2 * pady
+            spr = Image.new("RGBA", (w_, h_), (0, 0, 0, 0))
+            d = ImageDraw.Draw(spr)
+            top, bot = int(h_ * 0.16), int(h_ * 0.95)
+            skew = max(2, int(7 * u))
+            d.polygon([(skew, top), (w_, top), (w_ - skew, bot), (0, bot)], fill=tuple(mcol) + (170,))
+            spr.alpha_composite(block, (padx, pady))
             pad = 0
         else:  # none：字带浅描边
             pad = int(4 * u)
