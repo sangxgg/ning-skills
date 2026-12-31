@@ -9,7 +9,7 @@
 | 做什么 | 每镜 1 张无字底图；程序做缓推/平移/微动，字幕与标签程序画 | 每镜 1 张图 → 图生视频出 6–8 秒 clip |
 | 工具 | `image_gen` / `image_edit` + `build_video.py` | 同上 + `video_generation` + `build_video.py` |
 | 成本 | 最低、最可控、可反复重渲 | 每镜要生成视频，贵、慢，可能穿帮 |
-| 适合 | 01 VOX 风格、03 Excalidraw 风格、02 折纸风格（滑入/翻开等可用首尾帧或直接 A） | 02 折纸风格（纸片运动、翻页、拉出）；01 VOX 风格要「标签拍上/圈线画出」可用首尾帧 |
+| 适合 | 01 VOX 风格、03 Excalidraw 风格、04 贴纸科普风、02 折纸风格（滑入/翻开等可用首尾帧或直接 A） | 02 折纸风格（纸片运动、翻页、拉出）；01 VOX 风格要「标签拍上/圈线画出」可用首尾帧 |
 | 混用 | 可以：需要真运动的镜用 `clip`，其余用 `image` | |
 
 **先选路线再生成图**：走 B 的镜头，底图要按图生视频的要求出（构图稳定、无待新增元素）。
@@ -78,7 +78,7 @@
 | 字段 | 说明 |
 |---|---|
 | `size` / `fps` | 画幅：[1920,1080] 或 [1080,1920]；fps 默认 30。命令行 `--size` 可覆盖（草稿用 960x540 更快） |
-| `style` | `vox`（VOX 风格）/ `origami`（折纸风格）/ `excalidraw`（Excalidraw 风格）/ `plain`：决定字幕条与章节标样式（见 §6）。旧写法 `collage` / `paper` / `swiss` 自动映射成 `vox` / `origami` / `excalidraw` |
+| `style` | `vox`（VOX 风格）/ `origami`（折纸风格）/ `excalidraw`（Excalidraw 风格）/ `sticker`（贴纸科普风）/ `plain`：决定字幕条与章节标样式（见 §6；`sticker` 用深色圆角字幕条 + 白字，强调色橙 `#ff5a36`，章节标「编号 · 关键词」）。旧写法 `collage` / `paper` / `swiss` 自动映射成 `vox` / `origami` / `excalidraw` |
 | `highlight_color` | 可选，覆盖强调色（默认按 style） |
 | `step_fps` | 可选，默认 0（连续）。设成 `12`：镜头运动按 12fps 步进、放在 30fps 时间线上——VOX 风格的手作顿挫感；只影响静帧镜头的推拉，不影响字幕/标签 |
 | `shots[]` | `start`/`end` 秒（成片时间轴）；`image` 或 `clip` 二选一；图片带 `motion`/`zoom`。镜头从 0 起首尾相接盖满全片 |

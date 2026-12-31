@@ -22,7 +22,7 @@
 
 timeline.json 字段（路径相对 timeline.json 所在目录）：
 {
-  "size": [1920, 1080], "fps": 30, "style": "vox",       // vox | origami | excalidraw | plain（兼容旧写法 collage | paper | swiss）
+  "size": [1920, 1080], "fps": 30, "style": "vox",       // vox | origami | excalidraw | sticker | plain（兼容旧写法 collage | paper | swiss）
   "step_fps": 0,                                          // 可选：镜头运动按 N fps 步进（如 12 = 定格顿挫感；0/不写 = 每帧连续）
   "shots": [
     {"start": 0.0, "end": 7.5, "image": "镜01.png", "motion": "zoom_in", "zoom": 0.06},
@@ -68,7 +68,7 @@ CREAM = (246, 239, 224)
 RED = (198, 52, 38)
 PAPER_ORANGE = (217, 138, 43)
 HIGHLIGHT = {
-    "vox": "#c63426", "origami": "#d98a2b", "excalidraw": "#e07a1f", "plain": "#ffd166",
+    "vox": "#c63426", "origami": "#d98a2b", "excalidraw": "#e07a1f", "sticker": "#ff5a36", "plain": "#ffd166",
 }
 # 画风名（旧时间线里的写法自动映射到新名字：编辑拼贴→vox、纸艺→origami、瑞士手绘→excalidraw）
 STYLE_ALIASES = {"collage": "vox", "paper": "origami", "swiss": "excalidraw", "comic": "plain"}
