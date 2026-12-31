@@ -67,7 +67,10 @@
   ],
   "labels": [
     {"start": 1.0, "end": 6.5, "text": "只问一句", "x": 0.38, "y": 0.26, "size": 64,
-     "color": "#c63426", "bg": "paper", "angle": -4}
+     "color": "#c63426", "bg": "paper", "angle": -4, "enter": "slap", "jitter": 1.5}
+  ],
+  "sfx": [
+    {"t": 1.0, "kind": "paper_slap"}, {"t": 3.2, "kind": "tick", "gain_db": -3}, {"t": 5.0, "kind": "rip"}
   ]
 }
 ```
@@ -81,7 +84,8 @@
 | `shots[]` | `start`/`end` 秒（成片时间轴）；`image` 或 `clip` 二选一；图片带 `motion`/`zoom`。镜头从 0 起首尾相接盖满全片 |
 | `subtitles[]` | `start`/`end`/`text`（可含 `\n`）/`highlight`（要高亮的词数组）。有旁白时可不写、传 `--manifest` 自动生成；**路径 C（无声）必须写在这里** |
 | `chips[]` | 左上角章节标：`num`（可空，跟旁白「第一…第七」走）+ `label`（2–6 字关键词）+ 起止 |
-| `labels[]` | 画面文字牌：`text`、`x`/`y`（0–1，中心点）、`size`（1080p 基准像素，默认 56）、`color`、`bg`（`paper` 撕纸 / `box` 深色块 / `marker` 荧光笔色带（默认 Vox 黄 `#ffe066`，可用 `marker_color` 换色，如朱红 `#c63426`）/ `none` 描边字）、`highlight`、起止、`angle`（旋转角度，度；正数 = 逆时针 / 左低右高，负数 = 顺时针 / 左高右低；默认 0。**底图纸面是斜的就填成跟纸面平行**，同一张纸上的标签用同一个 `angle`） |
+| `labels[]` | 画面文字牌：`text`、`x`/`y`（0–1，中心点）、`size`（1080p 基准像素，默认 56）、`color`、`bg`（`paper` 撕纸 / `box` 深色块 / `marker` 荧光笔色带（默认 Vox 黄 `#ffe066`，可用 `marker_color` 换色，如朱红 `#c63426`）/ `none` 描边字）、`highlight`、起止、`angle`（旋转角度，度；正数 = 逆时针 / 左低右高，负数 = 顺时针 / 左高右低；默认 0。**底图纸面是斜的就填成跟纸面平行**，同一张纸上的标签用同一个 `angle`）。**VOX 可选**：`enter: "slap"` 拍上入场（1.06→0.97→1.01→1.0，12fps 步进，比默认上浮更像手贴）；`jitter: 1.5` 种子手摆微抖（±px，6fps，逐帧确定） |
+| `sfx[]` | 画面音效 cue（VOX 可选）：`t` 秒、`kind`（`paper_slap` 纸拍 / `tick` 滴答 / `whoosh` 滑动 / `rip` 撕纸 / `stamp` 盖章 / `pop`）、`gain_db`；跟画面共用同一张时间表，由 `mix_bgm.py --sfx-from 03-画面/timeline.json` 确定性合成混入 |
 
 **两套时间别混用**（`build_video.py` 校验按这个口径，混了会直接报错）：
 
@@ -132,6 +136,12 @@ python3 scripts/build_video.py --timeline 03-画面/timeline.json --manifest 02-
 ```
 
 常用参数：`--total`（强制总时长，见下）、`--crf`（默认 18）、`--preset`（默认 medium）、`--no-subtitles` / `--no-chips`、`--font` + `--font-index`（指定中文字体）、`--ffmpeg`。
+
+**音效 cue（VOX 可选）**：把 `sfx` 写进 `timeline.json` 后，混 BGM 时多带一个参数就能混进去（确定性合成，同参数同结果）：
+```bash
+python3 scripts/mix_bgm.py 02-旁白/旁白定稿.wav 04-配乐/bgm.m4a 02-旁白/带BGM.wav --sfx-from 03-画面/timeline.json
+```
+`kind`：`paper_slap`（纸拍，标签拍上时）/ `tick`（滴答）/ `whoosh`（滑动）/ `rip`（撕纸）/ `stamp`（盖章）/ `pop`；`gain_db` 默认 0，负值更轻。**音效宁少勿多**：一镜最多 1–2 个，只在关键 hit 上（拍上、撕开、翻页、结论出现），不要每个元素入场都配。
 
 **先校验再渲染**：不合格直接报错退出（退出码 1），不会静默出坏片。
 

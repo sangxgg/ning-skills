@@ -35,6 +35,8 @@ timeline.json 字段（路径相对 timeline.json 所在目录）：
 }
 labels 的 bg：paper（米白撕纸）/ box（深色圆角块）/ marker（荧光笔色带，默认 Vox 黄 #ffe066，可用 "marker_color" 换色，
   如朱红 #c63426）/ none（描边字）。
+labels 可选：enter="slap" 拍上入场（1.06→0.97→1.01→1.0，12fps 步进）；jitter=1.5 种子手摆微抖（±px，6fps，帧间确定）。
+timeline 顶层可选 "sfx": [{"t": 1.2, "kind": "paper_slap", "gain_db": 0}]（配合 mix_bgm.py --sfx-from 使用）。
 motion: static | zoom_in | zoom_out | pan_lr | pan_rl | zoom_in_pan；clip 忽略 motion（不足时长循环）。
 labels 的 angle：旋转角度（度，正数 = 逆时针 / 左低右高，负数 = 顺时针 / 左高右低），
 底图纸面是斜的就填成和纸面平行（同一张纸上的标签用同一个角度）；不写或 0 = 水平。
@@ -56,6 +58,8 @@ import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+import vox_fx  # 同目录的确定性动效工具（白剪边/撕边/拍上入场/种子抖动）
 
 # ---------------- 常量与样式 ----------------
 
@@ -533,10 +537,23 @@ class Renderer:
                 continue
             spr, pad = self.label_sprite(lb)
             cx, cy = lb["x"] * W, lb["y"] * H
-            p = clamp((t - lb.get("start", 0)) / 0.15)
+            start = lb.get("start", 0)
+            # 可选：种子手摆微抖（静止元素 6fps）；enter="slap" 拍上入场（1.06→0.97→1.01→1.0，12fps）
+            dx = dy = 0.0
+            jit = float(lb.get("jitter", 0) or 0)
+            if jit > 0:
+                jx, jy, _ = vox_fx.jitter(lb.get("text", "") + str(lb.get("x", 0)), t, amp=jit, fps=6)
+                dx, dy = jx * u, jy * u
+            if lb.get("enter") == "slap":
+                sc, lift = vox_fx.slap_state(t, start, fps=12)
+                sc = sc if sc > 0 else 1.0
+                spr2 = spr if abs(sc - 1.0) < 1e-4 else self._scale_alpha(spr, sc, 1.0)
+                frame.paste(spr2, (int(cx + dx - spr2.width / 2), int(cy + dy - spr2.height / 2 - lift * 6 * u)), spr2)
+                continue
+            p = clamp((t - start) / 0.15)
             a = min(1.0, p * 2)
             spr2 = spr if a >= 1 else self._fade(spr, a)
-            frame.paste(spr2, (int(cx - spr2.width / 2), int(cy - spr2.height / 2 + (1 - ease_out(p)) * 8 * u)), spr2)
+            frame.paste(spr2, (int(cx + dx - spr2.width / 2), int(cy + dy - spr2.height / 2 + (1 - ease_out(p)) * 8 * u)), spr2)
         # chips
         chip = self._visible(self.chips, t)
         if chip is not None:

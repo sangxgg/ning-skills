@@ -164,7 +164,7 @@
 **渲染必须是时间的纯函数（稳定复现的根）**
 
 - 每一帧只由 `t` 决定：`render(t)`；随机只用固定种子 `hash(id, k)`，**不用实时时钟、不用 CSS transition / 状态触发动画**；同一输入重跑，逐帧输出必须一致。
-- 动效函数沉淀成可复用工具：`white_rim(img, r=3.5px)`（alpha 外扩白边）、`torn_edge(w, h, seed, rough)`（种子撕边）、`slap_in(t, t0)`（拍上入场）、`step_time(t, fps=12)`、`jitter(id, t, amp=2px)`。每镜只填「素材 / 时间 / 位置」，不重写风格参数、不每镜现调。
+- 动效函数已沉淀在 `scripts/vox_fx.py`（只依赖 Pillow，已随 skill 提供）：`white_rim(img, r=3.5)`（alpha 外扩白剪边）、`torn_rect_mask(w, h, seed, rough)`（种子撕边）、`slap_state(t, t0, fps=12)`（拍上入场 1.06→0.97→1.01→1.0）、`step_time(t, fps=12)`、`jitter(seed, t, amp=2px, fps=6)`（种子手摆微抖）、`halftone(img, cell=6)`（黑白半调）。`build_video.py` 的 `labels` 直接支持 `"enter": "slap"` 和 `"jitter": 1.5`；每镜只填「素材 / 时间 / 位置」，不重写风格参数、不每镜现调。
 - 流程照「How to work」：先写 Treatment（钩子 → 升级 → 名场面 → 结尾）→ 先出 6–10 张关键帧定妆图看过再批量 → 动效低清预览 → 声音按同一 cue 表 → 全分辨率重渲 → 按 `checklist.md` 自查 → 交 `references/review.md` 独立评审。
 
 ### 常用镜头类型（拆镜时轮着用，别十镜一个样）

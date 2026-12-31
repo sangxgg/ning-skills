@@ -2,7 +2,7 @@
 name: ning-vox
 description: 把一篇文案或素材，和用户一步步做成 VOX 风格中文知识讲解短视频，交付本地 MP4 与发布素材（口播稿、配音、分镜、AI 画面、字幕、BGM、合成、双尺寸封面、发布文案）；支持三套画风：VOX 风格（拼贴杂志感）、折纸风格、Excalidraw 风格（手绘白板草图）；配音支持豆包语音合成、真人录音或无声字幕版。
 metadata:
-  version: "1.4.9"
+  version: "1.5.0"
   homepage: https://github.com/sangxgg/ning-skills/tree/main/ning-vox
 disable-model-invocation: true
 argument-hint: "想做哪条 VOX 讲解视频？把文案、原文链接或素材发我；也可以直接说“开始做一条新的”。"
@@ -480,7 +480,8 @@ python3 scripts/assemble_human.py --dir 02-旁白/原始录音 --out-dir 02-旁�
 - `scripts/doubao_tts.py`：豆包语音合成 3.0 基础库（Key 读取、`synthesize()`、口播稿解析），也可单独逐句合成诊断。
 - `scripts/laowang_tts.py`：老王式按语气段合成 + 选 take + 缓存复用 + 拼接 + manifest（路径 A 主脚本）。
 - `scripts/assemble_human.py`：真人录音按段校验、去静音、拼接、出 manifest（路径 B）。
-- `scripts/mix_bgm.py`：旁白 + BGM 混音（低 18 dB、duck 3.5 dB、淡入淡出）。
+- `scripts/mix_bgm.py`：旁白 + BGM 混音（低 18 dB、duck 3.5 dB、淡入淡出）；`--sfx-from timeline.json` 可按 `sfx` cue 确定性合成纸拍/滴答/滑动/撕纸/盖章/弹跳音效。
+- `scripts/vox_fx.py`：VOX 确定性动效工具（白剪边 `white_rim`、种子撕边 `torn_rect_mask`、拍上入场 `slap_state`、`step_time`、`jitter`、半调 `halftone`）；`build_video.py` 已接入 label 的 `enter:"slap"` 与 `jitter`。
 - `scripts/build_video.py`：`timeline.json` 驱动的成片合成（镜头校验、镜头运动、clip、字幕、章节标、文字牌、音轨/无音轨、SRT、静帧预览）。
 - `scripts/publish_pack.py`：发布素材自检——封面规整到 1200×1600 / 1600×1200（`--from-frame` 可由一帧裁出兜底）、校验 `发布文案.md` 字数与话题、ffprobe 看成片规格。
 - `references/setup.md`：环境、依赖、TTS 开通、真人录音、无声版、宿主能力替代。
