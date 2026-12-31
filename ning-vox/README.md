@@ -40,7 +40,7 @@
 4. **第 4 步 · 风格 + 分镜**：风格推荐卡 + 分镜表放在同一条消息里，你一次拍板
 5. **第 5 步 · 定妆图 + 试片**：先 1 张定妆图 + 前 1–2 镜，出约 15 秒、带字幕和旁白的试片（时长 = 前一镜到最后一镜的 end，试片不加 BGM），一起发你看；方向对了才往下
 6. **第 6 步 · 批量画面**：批量出其余镜头（每镜 2–3 张候选选优；画面里不出中文小字，文字/数字进字幕），你确认画面总览
-7. **第 7 步 · 合成成片 + 交付**：字幕、章节标、BGM、音轨一次合成；验收清单过一遍，再备齐发布素材（双尺寸封面上传规格、`发布文案.md`、`publish_pack.py` 自检全过）后交付 MP4、双封面、发布文案、SRT、分镜表，标「已交付，待验收」
+7. **第 7 步 · 合成成片 + 交付**：字幕、章节标、BGM、音轨一次合成；验收清单过一遍，再备齐发布素材（双尺寸封面上传规格、`发布文案.md`、`publish_pack.py` 自检全过）后交付 MP4、双封面、发布文案、SRT、分镜表，并生成填好绝对路径的 `<项目>/审片提示词.md`（另开新会话当独立评委审片用），标「已交付，待验收」
 
 确认模式的差别：
 
@@ -75,6 +75,7 @@
 ```
 <工作目录>/VOX-<短名>-<YYYYMMDD>/
   制作计划.md
+  审片提示词.md 第 7 步生成：填好绝对路径的独立评委审片提示词
   进度.md       当前阶段、已确认版本、下一步、等待中
   00-素材/      原文、链接摘录、截图（只读）
   01-口播/      口播稿-老王式.txt
@@ -101,4 +102,4 @@
 
 脚本出错会明确报错退出、不写半成品：镜头有空隙/缺文件、字幕和 manifest 都没有、`--total` 与镜头/音轨对不上、录音缺段/多段/未编号、片尾静音过大或内容超长，都会直接拦住。
 
-细节：[`references/setup.md`](references/setup.md)（环境、配音与无声版）、[`references/styles.md`](references/styles.md)（三套画风）、[`references/narration.md`](references/narration.md)（口播与 BGM）、[`references/render.md`](references/render.md)（画面与合成）、[`references/publish.md`](references/publish.md)（发布素材与自检）、[`references/checklist.md`](references/checklist.md)（验收与排查）。
+细节：[`references/setup.md`](references/setup.md)（环境、配音与无声版）、[`references/styles.md`](references/styles.md)（三套画风）、[`references/narration.md`](references/narration.md)（口播与 BGM）、[`references/render.md`](references/render.md)（画面与合成）、[`references/publish.md`](references/publish.md)（发布素材与自检）、[`references/checklist.md`](references/checklist.md)（验收与排查）、[`references/review.md`](references/review.md)（独立评委审片）。
