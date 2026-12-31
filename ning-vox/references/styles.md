@@ -138,7 +138,34 @@
 - **视觉特征**：做旧纸张和报纸纹理底；手撕边；半调网点黑白照；层与层之间软阴影；打字机字体的关键词纸条、色块标签；**整片只用一个高饱和强调色——朱红（默认 `#c63426`）或 Vox 黄（荧光笔 `#ffe066`；`highlight_color` 可换）**，不超过一个。
 - **动效克制**：只做「贴上去、滑进来、圈画一笔画出、镜头缓推慢移」；不旋转、不急推、不变形。想要 Vox 那种手作顿挫感，可在 timeline 加 `"step_fps": 12`——镜头运动按 12fps 步进放在 30fps 时间线上。
 - **叙事结构**：先给一个**视觉锚点**（一张奇怪的地图、一件具体的物件、一张老照片）→ 抛一句「那为什么会有这个东西？」→ 分节拍补背景和证据 → 结尾回答完再**拉远到更大的意义**。口诀：**先给视觉证据，再给背景**。
+- **节拍位置（硬指标）**：0.5 秒内给出钩子（空屏不超过 0.3 秒）；60–75% 处放一个名场面（最该被记住的那一下）；结尾画面定住 0.8–1.2 秒并保留微动，不要戛然而止。
 - **一镜只讲一个关系**：谁和谁、通过什么连起来；不要把十张照片和五个标签全糊在一屏上。
+
+### 稳定执行：把风格写成可检验的硬指标（别写形容词）
+
+下面这套写法借鉴自 mg-styles-15 的拼贴模板（Collage / Cut-out）：风格描述不靠形容词，每条都能对着帧检查；时间、动效、代码都按同一套规则走，换个 Agent 也能稳定复现。
+
+**风格签名（逐条打勾，做没做到一眼可查）**
+
+- **素材**：真实档案照片 / 新闻剪报 / 老地图 / 文献页；人物或物件抠图后加 **2–4px 纸白剪边**（alpha 外扩，像剪刀剪出来的）；照片做**黑白半调网点（halftone）**。
+- **纸面**：米黄做旧纸底 + 报纸纹理；手撕边是**带种子锯齿**（同一条边重跑锯齿一样）；纸胶带、图钉、黄铜两脚钉、细红线；层间软投影。
+- **图层顺序固定**：做旧纸底 → 大形色块 / 报纸块 → 照片剪影（半调 + 白边）→ 涂鸦 / 胶带 / 图钉 / 红线 → 颗粒 / 暗角。
+- **配色**：米黄 + 墨黑为主；**全片只保留 1 个高饱和强调色**（朱红 `#c63426` 或荧光黄 `#ffe066`），其余压灰降饱和。
+- **运动是「手摆的」**：主动作按 **12fps 步进**（`step_fps: 12`）；静止元素按 6fps 微抖（boil）；元素位置带 **±2px、旋转 ±0.2rad** 的种子抖动（同一 id、同一帧永远同一个值）。
+- **入场是「啪地拍上」**：预备 2–3 帧从高位落下 → 落点压扁到 0.97 → 回弹 1.01 → 定住；转场用「拍上来 / 翻纸 / 撕开」，不用淡入淡出、不用飞入旋转。
+- **字**：字幕 / 标签是打字机或剪报纸条，关键词荧光笔或朱红，正文墨黑；不压主体、不出画。
+
+**时间与声音只读一份表**
+
+- `timeline.json` 是**唯一时间源**：镜头起止、标签 `start`、旁白切点、音效 cue 全写进去；画面代码和混音都从它读，禁止在脚本里另写死时间。
+- 每个 hit 落在格子上：12fps 步进 + 节拍网格（如 90bpm 的 1/6 秒十六分音符）；可以有设计好的空拍（像拼贴模板那样突然静一下再 POP），但不得有**非设计**的死静音。
+- 每个画面 hit 在音效清单里有对应的一条（纸拍、剪刀、撕纸、盖章、木鱼滴答），声画对位。
+
+**渲染必须是时间的纯函数（稳定复现的根）**
+
+- 每一帧只由 `t` 决定：`render(t)`；随机只用固定种子 `hash(id, k)`，**不用实时时钟、不用 CSS transition / 状态触发动画**；同一输入重跑，逐帧输出必须一致。
+- 动效函数沉淀成可复用工具：`white_rim(img, r=3.5px)`（alpha 外扩白边）、`torn_edge(w, h, seed, rough)`（种子撕边）、`slap_in(t, t0)`（拍上入场）、`step_time(t, fps=12)`、`jitter(id, t, amp=2px)`。每镜只填「素材 / 时间 / 位置」，不重写风格参数、不每镜现调。
+- 流程照「How to work」：先写 Treatment（钩子 → 升级 → 名场面 → 结尾）→ 先出 6–10 张关键帧定妆图看过再批量 → 动效低清预览 → 声音按同一 cue 表 → 全分辨率重渲 → 按 `checklist.md` 自查 → 交 `references/review.md` 独立评审。
 
 ### 常用镜头类型（拆镜时轮着用，别十镜一个样）
 
@@ -168,9 +195,9 @@
 
 **底图生成提示词（风格块，每镜都带）**
 
-> 中文：VOX 风格（编辑拼贴）的社论插画底图。做旧米黄色纸张背景，带印刷颗粒与半调网点；主体是真实的黑白半调档案照片剪影（老照片、新闻剪报、老地图、文献文件页）与撕纸纸片，手撕纸边、半透明胶带、图钉、细红线；层间有柔和投影；配色只有米黄、墨黑，只在一处保留少量朱红（或亮黄）——其余画面压灰降饱和；平面拼贴、杂志内页感，不是 3D。画面里没有任何文字、字母、数字、水印。16:9。
+> 中文：VOX 风格（编辑拼贴）的社论插画底图。做旧米黄色纸张背景，带印刷颗粒与半调网点；主体是真实的黑白半调档案照片剪影（老照片、新闻剪报、老地图、文献文件页）与撕纸纸片，抠图边缘加 2–4px 纸白剪边、黑白半调网点、手撕纸边、半透明胶带、图钉、细红线；层间有柔和投影；配色只有米黄、墨黑，只在一处保留少量朱红（或亮黄）——其余画面压灰降饱和；平面拼贴、杂志内页感，不是 3D。画面里没有任何文字、字母、数字、水印。16:9。
 
-> English（更稳）：*Editorial collage illustration on aged cream paper, halftone archival photo cutouts (old photographs, newspaper clippings, vintage maps, document pages), torn paper edges, masking tape, pushpins, thin red string, soft drop shadows between layers. Palette: cream, ink black, with only one spot of accent vermilion (or highlighter yellow); everything else desaturated grey. Flat print texture, magazine spread feel, not 3D. No text, no letters, no numbers, no watermark. 16:9.*
+> English（更稳）：*Editorial collage illustration on aged cream paper, halftone archival photo cutouts (old photographs, newspaper clippings, vintage maps, document pages) with a 2–4px scissor-cut white paper rim, torn paper edges, masking tape, pushpins, thin red string, soft drop shadows between layers. Palette: cream, ink black, with only one spot of accent vermilion (or highlighter yellow); everything else desaturated grey. Flat print texture, magazine spread feel, not 3D. No text, no letters, no numbers, no watermark. 16:9.*
 
 每镜提示词结构：`[风格块] + [主体：谁/什么，一个] + [场景/物件] + [关系：谁指向谁/连到哪] + [留白位置（给标签）]`。
 
